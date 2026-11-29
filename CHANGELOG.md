@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.7] - 2026-11-29
+
+### Fixed
+- On data that were not in node order (after `sort` or `merge`), node variables were read or written row by row:
+  `estat positions, generate()` put positions on the wrong rows, and plots could label or colour the wrong nodes. The
+  rows are now matched to the nodes by name. Test `cscripts/test_nwlsm_rowalign.do`.
+
 ## [1.0.6] - 2026-11-22
 - Fixed: heap overflow in the optimiser (`mkl_lbfgs`) for networks with fewer than 10 position coordinates (3 to 6 actors): could crash Stata (0xC0000374 on Windows) and may corrupt memory elsewhere. The work space of the L-BFGS memory (10 values) was carved from a block of 5 x P doubles, P being the number of coordinates, and overflowed for P < 10. Results for networks that did not crash are unchanged. The plugins of all platforms are rebuilt from the fixed source. New test `cscripts/test_nwlsm_small.do` (3 to 6 actors, directed and undirected, several seeds).
 - Changed: the default number of threads (`threads(0)`) is now 4 threads for one chain and 2 threads per chain for several chains, at most one per processor core (it was one per core, all of them working inside the chain). The estimates are identical for every number of threads. A single chain with 200 or more actors is faster on computers with many logical cores (measured on Windows: 47.6 to 31.3 s at 200 actors, 154 to 125-133 s at 400 actors); no change was measured on macOS and Linux. The error text of `threads()` states the default. New test `cscripts/test_nwlsm_threads_default.do`.

@@ -1,4 +1,4 @@
-*! version 1.0.6  22nov2026 nwlsmplot
+*! version 1.0.7  29nov2026 nwlsmplot
 * Copyright (C) 2026 Thomas U. Grund. Part of nwlsm; GNU GPL-3 (see LICENSE).
 
 capture program drop nwlsmplot
@@ -115,6 +115,7 @@ program nwlsmplot, rclass
 		di as error "{p 0 0 2}color(), size() and label() take variables with one observation per actor in the order of the actors of {bf:`e(network)'}; the data set has `=_N' observations.{p_end}"
 		exit 198
 	}
+	if "`color'" != "" & "`clusters'" == "" | "`sizevar'" != "" | "`label'" != "" _nwrowalign `e(network)'
 	* label(): a string variable as it is; a numeric variable by its value labels (the numbers where it has none)
 	if "`label'" != "" {
 		capture confirm string variable `label'

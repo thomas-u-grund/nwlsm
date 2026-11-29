@@ -1,4 +1,4 @@
-*! version 1.0.6  22nov2026 nwlsm_estat
+*! version 1.0.7  29nov2026 nwlsm_estat
 * Copyright (C) 2026 Thomas U. Grund. Part of nwlsm; GNU GPL-3 (see LICENSE).
 
 capture program drop nwlsm_estat
@@ -68,6 +68,7 @@ program _nwlsm_positions, rclass
 			di as error "{p 0 0 2}generate() needs a data set with one observation per actor in the order of the actors of {bf:`e(network)'}; the data set has `=_N' observations, the network `n' actors.{p_end}"
 			exit 198
 		}
+		_nwrowalign `e(network)'
 		forvalues j = 1/`d' {
 			confirm new variable `generate'`j'
 		}
@@ -390,6 +391,7 @@ program _nwlsm_clusters, rclass
 			di as error "{p 0 0 2}generate() needs a data set with one observation per actor in the order of the actors of {bf:`e(network)'}; the data set has `=_N' observations, the network `n' actors.{p_end}"
 			exit 198
 		}
+		_nwrowalign `e(network)'
 		confirm new variable `generate'_class
 		forvalues g = 1/`G' {
 			confirm new variable `generate'_p`g'
@@ -787,6 +789,7 @@ program _nwlsm_influence, rclass
 			di as error "{p 0 0 2}predict(), exposure() and exerted() need a data set with one observation per actor in the order of the actors of {bf:`e(network)'}; the data set has `=_N' observations.{p_end}"
 			exit 198
 		}
+		_nwrowalign `e(network)'
 		if `"`predict'"' != "" {
 			confirm new variable `predict'
 			quietly generate double `predict' = `PR'[_n, 2]
