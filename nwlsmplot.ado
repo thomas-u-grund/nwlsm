@@ -522,7 +522,8 @@ program nwlsmplot, rclass
 	if `"`export'"' != "" {
 		gettoken __fn __ex : export, parse(",")
 		local __ex = trim(substr(`"`__ex'"', 2, .))
-		graph export `__fn', replace `__ex'
+		* gettoken takes the quotes off a quoted name: put them back, or a folder name with a space is split
+		graph export `"`__fn'"', replace `__ex'
 	}
 	if "`noequal'" == "" {
 		return scalar aspect = `asp'
