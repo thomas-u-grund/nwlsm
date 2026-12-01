@@ -2,7 +2,7 @@
 
 ## [1.0.8] - 2026-12-01
 
-Help files only. No command and no result changes.
+A bug fix in `nwlsmplot` and the help files. No result changes.
 
 ### Fixed
 
@@ -10,6 +10,10 @@ Help files only. No command and no result changes.
   loading or creating the data they use.
 - The help files end with the same sections in the same order: stored results, references, how to compile the plugin and
   rebuild the Mata library, manual, version, author and see also. Shorter help files point to the main one.
+- `nwlsmplot` keeps backslashes in its options. A Windows path such as `export("C:\Users\me\plot.png")` was changed on
+  the way and the export stopped with r(603) (or r(198) when the path had a space); other option text with a backslash was
+  changed too. Forward slashes were not affected. Test `cscripts/test_nwlsm_plotpath.do`.
+
 
 ## [1.0.7] - 2026-11-29
 

@@ -554,6 +554,12 @@ end
 capture program drop _nwlsmplot_fixno
 program _nwlsmplot_fixno, rclass
 	local s `"`0'"'
+	if strpos(`"`s'"', "noarrows") == 0 {
+		return local cmd `"`s'"'
+		exit
+	}
+	* the string is joined with expressions: in `out'`cc' a backslash at the end of out stops cc from being expanded
+	* (Windows paths in export())
 	local n = strlen(`"`s'"')
 	local out
 	local inq 0
@@ -562,7 +568,7 @@ program _nwlsmplot_fixno, rclass
 		local cc = substr(`"`s'"', `i', 1)
 		if strpos(`"`cc'"', char(34)) {
 			local inq = 1 - `inq'
-			local out `"`out'`cc'"'
+			local out = `"`out'"' + `"`cc'"'
 			local ++i
 			continue
 		}
@@ -570,12 +576,12 @@ program _nwlsmplot_fixno, rclass
 			local pv = cond(`i' == 1, " ", substr(`"`s'"', `i' - 1, 1))
 			local nx = cond(`i' + 8 > `n', " ", substr(`"`s'"', `i' + 8, 1))
 			if inlist("`pv'", " ", ",", char(9)) & inlist("`nx'", " ", ",", char(9)) {
-				local out `"`out'arrowsoff"'
+				local out = `"`out'"' + "arrowsoff"
 				local i = `i' + 8
 				continue
 			}
 		}
-		local out `"`out'`cc'"'
+		local out = `"`out'"' + `"`cc'"'
 		local ++i
 	}
 	return local cmd `"`out'"'
