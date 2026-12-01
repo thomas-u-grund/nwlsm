@@ -1,10 +1,13 @@
 {smcl}
-{* *! version 1.0.7  29nov2026 author: Thomas Grund}{...}
+{* *! version 1.0.8  01dec2026 author: Thomas Grund}{...}
+
+
 {title:Title}
 
 {p2colset 9 22 29 2}{...}
 {p2col :nwlsmselect  {hline 2}}Choose the number of latent clusters of an {help nwlsm} model by BIC{p_end}
 {p2colreset}{...}
+
 
 {title:Syntax}
 
@@ -24,6 +27,7 @@
 {synopt :{it:nwlsm_options}}options of {help nwlsm} for every fit, such as {opt dim()}, {opt edgecov()}, {opt absdiff()}, {opt sender}, {opt nsample()} and {opt seed()}; not {opt influence()}, {opt bilinear} or {opt family()}{p_end}
 {synoptline}
 
+
 {title:Description}
 
 {pstd}
@@ -31,20 +35,35 @@
 the posterior mean log likelihood and the difference to the smallest BIC. All fits use the same options and the same {opt seed()} (without it, a seed is drawn for each fit from Stata's generator). Without {opt refit} the active estimation results are those of the last fit.
 The BIC is a rough guide: latentnet itself warns that it is not certain to be appropriate for choosing the dimension, the random effects or between clustered and unclustered models.
 
+
+{title:Examples}
+
+{phang2}{cmd:. nwwebuse lazega, nwclear}{p_end}
+{phang2}{cmd:. nwlsmselect lazega_fr, clusters(0 2 3 4) absdiff(seniority) seed(12) refit graph}{p_end}
+
+
 {title:Stored results}
 
 {synoptset 16 tabbed}{...}
 {synopt :{cmd:r(best)}}number of clusters with the smallest BIC{p_end}
 {synopt :{cmd:r(table)}}matrix with one row per fit: clusters, BIC, BIC of the ties, BIC of the positions, BIC of the random effects, mean log likelihood, clusters used by the EM fit, difference to the smallest BIC{p_end}
 
-{title:Example}
 
-{phang2}{cmd:. nwwebuse lazega, nwclear}{p_end}
-{phang2}{cmd:. nwlsmselect lazega_fr, clusters(0 2 3 4) absdiff(seniority) seed(12) refit graph}{p_end}
-
-{title:Reference}
+{title:References}
 
 {p 4 8 2}Krivitsky, P. N. and Handcock, M. S. 2008. Fitting position latent cluster models for social networks with latentnet. Journal of Statistical Software 24(5).{p_end}
 
+
+{title:Compiled plugin, manual and version}
+
+{pstd}
+See {help nwlsm##plugin:compiled plugin and Mata library}, {help nwlsm##manual:manual} and {help nwlsm##version:version} in {help nwlsm}.
+
+
+{title:Also see}
+
+{pstd}
+{help nwlsm}
+
 {hline}
-{pstd}{it:nwlsm version 1.0.7, 29 November 2026}{p_end}{* nwversion}
+{pstd}{it:nwlsm version 1.0.8, 1 December 2026}{p_end}{* nwversion}

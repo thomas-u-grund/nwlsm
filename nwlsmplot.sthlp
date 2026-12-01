@@ -1,10 +1,13 @@
 {smcl}
-{* *! version 1.0.7  29nov2026 author: Thomas Grund}{...}
+{* *! version 1.0.8  01dec2026 author: Thomas Grund}{...}
+
+
 {title:Title}
 
 {p2colset 9 20 27 2}{...}
 {p2col :nwlsmplot  {hline 2}}Plot the latent positions of an {help nwlsm} fit{p_end}
 {p2colreset}{...}
+
 
 {title:Syntax}
 
@@ -41,6 +44,7 @@
 {synopt :{it:twoway_options}}other options of {help twoway}, such as {cmd:title()}, {cmd:scheme()} or {cmd:saving()}; they come last and override the defaults. Titles, subtitles, axis titles and the legend title are black by default, also a {cmd:title()} or {cmd:subtitle()} you give (unless it has its own {cmd:color()}){p_end}
 {synoptline}
 
+
 {title:Description}
 
 {pstd}
@@ -61,19 +65,31 @@ The cluster labels of the fit are those of {cmd:e(class)}, {cmd:e(cmeans)} and {
 Not offered, compared with {cmd:plot.ergmm()}: pie charts of the membership probabilities (see {opt certainty}), density plots, plots of one latent dimension (jittered), 3-D plots, {cmd:Z.ref} and {cmd:zoom.on}.
 {p_end}
 
+
 {title:Examples}
 
-{phang2}{cmd:. nwlsm friends, dim(2) sociality}{p_end}
+{phang2}{cmd:. nwwebuse lazega, nwclear}{p_end}
+{phang2}{cmd:. nwsym lazega_fr, name(friends)}{p_end}
+{phang2}{cmd:. nwlsm friends, dim(2) sociality seed(12)}{p_end}
 {phang2}{cmd:. nwlsmplot}{p_end}
+{phang2}{cmd:. nwlsmplot, color(gender) size(sociality) label(status) labsize(vsmall) labposition(6) title("Friendship space")}{p_end}
+{phang2}{cmd:. nwlsm friends, dim(2) clusters(3) seed(12)}{p_end}
 {phang2}{cmd:. nwlsmplot, clusters}{p_end}
-{phang2}{cmd:. nwlsmplot, color(gender) size(sociality) label(name) labsize(small) labposition(6) title("Friendship space")}{p_end}
-{phang2}{cmd:. nwlsm friends, dim(2) clusters(3)}{p_end}
 {phang2}{cmd:. nwlsmplot, clusters clustermeans circles certainty draws(100) noedges}{p_end}
+{pstd}Arrows need a directed network:{p_end}
+{phang2}{cmd:. nwlsm lazega_fr, dim(2) seed(12)}{p_end}
 {phang2}{cmd:. nwlsmplot, arrows export(positions.png, width(1200))}{p_end}
+
+
+{title:Compiled plugin, manual and version}
+
+{pstd}
+See {help nwlsm##plugin:compiled plugin and Mata library}, {help nwlsm##manual:manual} and {help nwlsm##version:version} in {help nwlsm}.
+
 
 {title:Also see}
 
 {psee}{help nwlsm}, {help nwplot}{p_end}
 
 {hline}
-{pstd}{it:nwlsm version 1.0.7, 29 November 2026}{p_end}{* nwversion}
+{pstd}{it:nwlsm version 1.0.8, 1 December 2026}{p_end}{* nwversion}

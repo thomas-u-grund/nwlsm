@@ -1,10 +1,13 @@
 {smcl}
-{* *! version 1.0.7  29nov2026 author: Thomas Grund}{...}
+{* *! version 1.0.8  01dec2026 author: Thomas Grund}{...}
+
+
 {title:Title}
 
 {p2colset 9 17 24 2}{...}
 {p2col :nwlsm  {hline 2}}Latent space model for the ties of a binary or valued network, and for social influence, fitted by MCMC{p_end}
 {p2colreset}{...}
+
 
 {title:Syntax}
 
@@ -59,6 +62,7 @@
 {synopt :{opt savedraws(filename)}}save the draws of the coefficients, the log likelihood and the variances to a Stata data set{p_end}
 {synoptline}
 
+
 {title:Description}
 
 {pstd}
@@ -74,6 +78,7 @@ replaced by the inner product z_i'z_j, which is added to the log odds. Actors th
 are more likely to be tied; ties are independent given the positions. For an undirected network every pair counts once. The posterior is sampled by Markov chain Monte
 Carlo in a compiled (C) plugin: a random-walk Metropolis-Hastings update of one position at a time, of one random effect at a time and of each coefficient in turn,
 and Gibbs updates of the variances of the positions and of the random effects.
+
 
 {title:Latent space model for social influence}
 
@@ -110,6 +115,7 @@ Results: {cmd:e(b)} and {cmd:e(V)} hold the posterior means and covariance of th
 {cmd:estat mcmcdiag} include them, the error variance is the row {cmd:sigma2_y} of {cmd:e(vsummary)}. {cmd:e(W)} is the posterior mean weight matrix (row {it:k}: the weights of the actors on {it:k}) and {cmd:e(pred)} holds, for each actor, the outcome, the posterior mean predicted outcome, the
 exposure m_k and the part of the prediction due to influence. {cmd:e(prob_positive)} is the posterior probability that the influence effect is positive.
 
+
 {title:Valued networks}
 
 {pstd}
@@ -126,6 +132,7 @@ used as they are: a dyad without a tie has the value 0 (a missing dyad is left o
 The priors of the coefficients, the positions and the random effects are those of the binary model. Starting values: the positions from classical scaling of a dissimilarity made from the values, the coefficients from a generalised linear model of the family given those distances. The variance of the normal family is sampled by a Gibbs step and kept as the last row of {cmd:e(vsummary)} (and as the variable {cmd:dispersion} of {opt savedraws()}).
 The minimum Kullback-Leibler fit uses the family's log likelihood of the posterior mean expected values; for the normal family that objective is scaled by the posterior mean of the dispersion. With a valued family {cmd:e(P)} is the matrix of the posterior mean expected values E(y_ij) (the tie probabilities for the binary model; m_ij times the probability for the binomial family).
 {cmd:estat gof} for a valued network works on the network of the dyads with a positive value (or above a {opt cutoff()} of your choice), and tabulates the distribution of the values.
+
 
 {title:Model and priors}
 
@@ -144,58 +151,6 @@ during burn-in and sampling. One sweep updates every position once, then every r
 multidimensional scaling of the shortest-path distances between the actors (disconnected pairs get the largest distance plus one) and the start coefficients
 from a logit regression given those distances, unless {opt randomstart} is given. The random effects start at 0. The sample of the posterior is kept: every {opt interval()}th sweep after the burn-in.
 
-{title:Results}
-
-{pstd}
-The table shows the posterior mean, the posterior standard deviation, the Monte Carlo standard error of the mean (batch means) and the 95 percent
-posterior interval (2.5th and 97.5th percentile) of every coefficient, followed by the same summary for the variance of the positions and of the random effects.
-{cmd:e(b)} holds the posterior means and {cmd:e(V)} the sample covariance of the draws.
-
-{pstd}
-Positions are identified only up to rotation, reflection and translation (in the bilinear model only up to rotation and reflection). {cmd:e(Z)} holds the minimum
-Kullback-Leibler (MKL) positions of latentnet (Handcock, Raftery and Tantrum 2007): the positions, coefficients and random effects that maximise the likelihood of the
-posterior mean tie probabilities, so that the fitted tie probabilities are as close as possible, in the Kullback-Leibler sense, to the posterior mean probabilities.
-The optimisation starts from the draw whose tie probabilities are closest to the posterior mean probabilities, as in latentnet. The MKL fit can have several local optima;
-{opt mklstarts(#)} starts from the {it:#} closest draws instead and keeps the best result. With {opt sender}, {opt receiver} or {opt sociality} the default is 4 starts (deliberately unlike latentnet, which uses one): the estimates of weakly identified random effects have two local optima, and one start ends in the poor one in about one fit in four (latentnet: 3 of 12 seeds on the monk network), which inflates the random-effect parts of the BIC. The fit carries a very weak penalty on the positions and
-the random effects (one thousandth of the posterior precision) that keeps the optimiser from running away along directions in which the likelihood is flat; latentnet has no such
-penalty. The effects of the MKL fit are centred and their means moved into the intercept {cmd:e(mkl_b)}; {cmd:e(mkl_effects)} holds them. {cmd:e(Zmean)} is the mean of the draws, each aligned
-to the MKL positions by Procrustes analysis (rotation and reflection, no scaling); it is shrunken toward the centre. {cmd:e(D)} is the matrix of posterior mean distances between the actors (for
-{opt bilinear}: the posterior mean of minus the inner products), which does not depend on the rotation, and {cmd:e(P)} the matrix of posterior mean tie probabilities.
-These matrices are stored when the number of actors fits into a Stata matrix.
-
-{synoptset 28 tabbed}{...}
-{p2col 5 28 32 2: Stored results}{p_end}
-{p2colreset}{...}
-{synopt :{cmd:e(N)}}number of dyads (pairs for an undirected network){p_end}
-{synopt :{cmd:e(N_nodes)}}number of actors{p_end}
-{synopt :{cmd:e(dim)}, {cmd:e(nsample)}, {cmd:e(burnin)}, {cmd:e(interval)}, {cmd:e(seed)}, {cmd:e(mklstarts)}}settings of the run ({cmd:e(nsample)}: draws in all chains){p_end}
-{synopt :{cmd:e(chains)}, {cmd:e(nsample_chain)}, {cmd:e(threads)}, {cmd:e(clusters)}}number of chains, draws per chain, threads requested (0: the default described under threads()), number of latent clusters{p_end}
-{synopt :{cmd:e(degenerate)}}1 if the network has no ties or every possible tie (all observed values 0 for {cmd:family(poisson)} and {cmd:family(binomial)}), else 0; a red warning is printed then, since the data carry no information on the intercept and its estimate is determined by the prior{p_end}
-{synopt :{cmd:e(rhat)}}Gelman-Rubin statistics (several chains){p_end}
-{synopt :{cmd:e(Q)}, {cmd:e(class)}, {cmd:e(cmeans)}, {cmd:e(lambda)}}latent clusters: membership probabilities, classification, cluster centres, mixing proportions{p_end}
-{synopt :{cmd:e(ll_mean)}, {cmd:e(ll_sd)}}posterior mean and standard deviation of the log likelihood{p_end}
-{synopt :{cmd:e(sigma2_mean)}, {cmd:e(sigma2_sd)}}posterior mean and standard deviation of s2{p_end}
-{synopt :{cmd:e(prior_scale)}, {cmd:e(prior_df)}}scale and degrees of freedom of the prior of s2{p_end}
-{synopt :{cmd:e(mkl_start)}, {cmd:e(mkl_iter)}, {cmd:e(mkl_obj)}}draw that started the MKL fit, its iterations, the maximised log likelihood of the posterior mean tie probabilities{p_end}
-{synopt :{cmd:e(b)}, {cmd:e(V)}}posterior means and covariance of the coefficients{p_end}
-{synopt :{cmd:e(summary)}}mean, sd, Monte Carlo s.e. and 95 percent interval of each coefficient{p_end}
-{synopt :{cmd:e(vsummary)}}the same for sigma2 and the variances of the random effects{p_end}
-{synopt :{cmd:e(tuning)}}acceptance rates (sampling phase) and final step sizes: latent positions, each coefficient, sender, receiver, sociality{p_end}
-{synopt :{cmd:e(Z)}, {cmd:e(Zmean)}}MKL positions; mean of the aligned draws{p_end}
-{synopt :{cmd:e(D)}, {cmd:e(P)}}posterior mean distances; posterior mean tie probabilities{p_end}
-{synopt :{cmd:e(sender)}, {cmd:e(receiver)}, {cmd:e(sociality)}}posterior mean and sd of each effect (one row per actor){p_end}
-{synopt :{cmd:e(mkl_b)}, {cmd:e(mkl_effects)}}coefficients and effects of the MKL fit{p_end}
-{synopt :{cmd:e(influence)}, {cmd:e(outcome)}, {cmd:e(lagvar)}, {cmd:e(ocovariates)}, {cmd:e(weight)}}influence model: "yes"; the outcome and lagged outcome variables; the names of the outcome coefficients; the weight function{p_end}
-{synopt :{cmd:e(neighbors)}, {cmd:e(obvar)}, {cmd:e(osigma_a)}, {cmd:e(osigma_b)}, {cmd:e(prob_positive)}, {cmd:e(ll_outcome)}}number of nearest actors, priors, posterior probability of a positive influence effect, posterior mean log likelihood of the outcomes{p_end}
-{synopt :{cmd:e(W)}, {cmd:e(pred)}}posterior mean weight matrix; outcome, predicted outcome, exposure and influence part by actor{p_end}
-{synopt :{cmd:e(effects)}, {cmd:e(latent)}}the random effects in the model; {cmd:euclidean} or {cmd:bilinear}{p_end}
-{synopt :{cmd:e(family)}, {cmd:e(trials)}, {cmd:e(dispvar)}, {cmd:e(dispdf)}}the family; the number of trials if one number was given; the prior of the dispersion (normal family){p_end}
-{p2colreset}{...}
-
-{pstd}
-The full posterior sample stays in Mata after the fit: {cmd:mata: LsmSample("beta")} (draws by coefficient), {cmd:"llk"}, {cmd:"s2"} (one column for each cluster with {opt clusters()}), {cmd:"class"} (the corrected memberships by draw), {cmd:"lambda"}, {cmd:"chains"}, {cmd:"ev"}
-(variances of the sender, receiver and sociality effects), {cmd:"E"} (the effects by draw), {cmd:"Z"}
-(one row per draw: the positions by actor, then dimension), {cmd:"Zalign"} (the aligned mean positions) and {cmd:"mkl"} (the MKL positions).
 
 {title:Chains, threads and speed}
 
@@ -211,6 +166,7 @@ parameters, and {cmd:e(rhat)} holds it; values close to 1 (below 1.1, say) indic
 inside a chain on the passes over all dyads (the updates of the coefficients) and on the minimum Kullback-Leibler fit, in networks of about 40 actors or more; the helper threads are created once and wait between the passes. A single chain cannot be
 made much faster than that, because its updates of the positions are sequential. The default of 4 threads for a single chain was faster than one thread per processor core for networks of 200 or more actors on a Windows computer with many logical cores, and made no difference on macOS and Linux. The results for a given seed and {opt chains()} are exactly the same for every value of {opt threads()}, including the default.
 
+
 {title:Latent clusters}
 
 {pstd}
@@ -221,6 +177,7 @@ permuting the labels of each draw to agree as well as possible with the posterio
 The result: {cmd:e(Q)} (posterior probability that an actor belongs to a cluster), {cmd:e(class)} (the most probable cluster of each actor), {cmd:e(cmeans)} (posterior mean cluster centres, aligned to the
 minimum Kullback-Leibler positions), {cmd:e(lambda)} (mixing proportions: mean and sd) and one variance for each cluster in {cmd:e(vsummary)}. The classification and the centres are label-corrected and aligned
 posterior means of the draws; they are not the mixture fitted to the positions by latentnet's minimum Kullback-Leibler procedure.
+
 
 {title:Post-estimation}
 
@@ -279,6 +236,7 @@ the R-squared of the posterior mean predictions with and without the influence t
 {pstd}
 {help nwlsmplot} plots the positions with the ties as light lines, the actors coloured by a variable and sized by an effect, the influence exerted ({cmd:size(influence)}) or a variable.
 
+
 {title:Examples}
 
 {pstd}Friendship among the 71 lawyers of the Lazega law firm (data set shipped with nwcommands):{p_end}
@@ -293,37 +251,109 @@ the R-squared of the posterior mean predictions with and without the influence t
 {phang2}{cmd:. nwlsmplot, color(office) size(sender)}{p_end}
 
 {pstd}More options:{p_end}
-{phang2}{cmd:. nwlsm friends, dim(2)}{p_end}
-{phang2}{cmd:. nwlsm friends, dim(2) absdiff(age) nsample(2000) burnin(5000) seed(12)}{p_end}
-{phang2}{cmd:. nwlsm advice, dim(2) sender receiver}{p_end}
-{phang2}{cmd:. nwlsm friends, dim(2) sociality}{p_end}
+{phang2}{cmd:. nwlsm lazega_fr, dim(2)}{p_end}
+{phang2}{cmd:. nwlsm lazega_fr, dim(2) absdiff(age) nsample(2000) burnin(5000) seed(12)}{p_end}
+{phang2}{cmd:. nwlsm lazega_adv, dim(2) sender receiver}{p_end}
+{phang2}{cmd:. nwlsm lazega_fr, dim(2) chains(4) nsample(4000)}{p_end}
+{phang2}{cmd:. nwlsm lazega_fr, dim(2) clusters(3)}{p_end}
+{phang2}{cmd:. estat clusters, generate(grp)}{p_end}
+{phang2}{cmd:. nwlsmplot, clusters}{p_end}
+
+{pstd}A sociality effect is for undirected networks, here the marriage ties of the Florentine families:{p_end}
+{phang2}{cmd:. nwwebuse florentine, nwclear}{p_end}
+{phang2}{cmd:. nwlsm flomarriage, dim(2) sociality}{p_end}
 {phang2}{cmd:. estat mcmcdiag}{p_end}
 {phang2}{cmd:. estat positions, generate(pos)}{p_end}
-{phang2}{cmd:. estat predict, generate(pfriends)}{p_end}
-{phang2}{cmd:. nwlsm friends, dim(2) chains(4) nsample(4000)}{p_end}
-{phang2}{cmd:. nwlsm friends, dim(2) clusters(3)}{p_end}
-{phang2}{cmd:. estat clusters, generate(grp)}{p_end}
+{phang2}{cmd:. estat predict, generate(pmarriage)}{p_end}
+{phang2}{cmd:. nwlsmplot, color(seat) size(sociality)}{p_end}
+
+{pstd}Valued networks, here made-up counts, numbers of votes out of 10 and ratings among 30 actors:{p_end}
+{phang2}{cmd:. nwclear}{p_end}
+{phang2}{cmd:. clear}{p_end}
+{phang2}{cmd:. set seed 1}{p_end}
+{phang2}{cmd:. mata: rseed(1)}{p_end}
+{phang2}{cmd:. mata: M = rpoisson(30, 30, 1)}{p_end}
+{phang2}{cmd:. mata: _diag(M, 0)}{p_end}
+{phang2}{cmd:. nwset, mat(M) directed name(counts)}{p_end}
+{phang2}{cmd:. mata: M = rbinomial(30, 30, 10, .2)}{p_end}
+{phang2}{cmd:. mata: _diag(M, 0)}{p_end}
+{phang2}{cmd:. nwset, mat(M) directed name(votes)}{p_end}
+{phang2}{cmd:. mata: M = rnormal(30, 30, 3, 1)}{p_end}
+{phang2}{cmd:. mata: _diag(M, 0)}{p_end}
+{phang2}{cmd:. nwset, mat(M) directed name(ratings)}{p_end}
 {phang2}{cmd:. nwlsm counts, family(poisson) dim(2)}{p_end}
 {phang2}{cmd:. nwlsm votes, family(binomial) trials(10) sender receiver}{p_end}
 {phang2}{cmd:. nwlsm ratings, family(normal) dispvar(1) dispdf(3)}{p_end}
 {phang2}{cmd:. estat gof, nsim(200) plot}{p_end}
-{phang2}{cmd:. estat gof, cutoff(0.5)}{p_end}
+{phang2}{cmd:. estat gof, cutoff(3)}{p_end}
 {phang2}{cmd:. estat ppcheck, graph}{p_end}
 {phang2}{cmd:. estat mcmcdiag, graph}{p_end}
-{phang2}{cmd:. nwlsm advice, dim(2) influence(belief2 belief1 tenure) neighbors(10)}{p_end}
+
+{pstd}The social influence model needs an outcome at two points in time. Here both are made up:{p_end}
+{phang2}{cmd:. nwwebuse lazega, nwclear}{p_end}
+{phang2}{cmd:. set seed 1}{p_end}
+{phang2}{cmd:. generate belief1 = rnormal()}{p_end}
+{phang2}{cmd:. generate belief2 = 0.5*belief1 + rnormal()}{p_end}
+{phang2}{cmd:. nwlsm lazega_adv, dim(2) influence(belief2 belief1 yrs_frm) neighbors(10)}{p_end}
 {phang2}{cmd:. estat influence, top(5) predict(pbelief)}{p_end}
 {phang2}{cmd:. nwlsmplot, size(influence)}{p_end}
-{phang2}{cmd:. nwlsmplot, clusters}{p_end}
-{phang2}{cmd:. nwlsmplot, color(gender) size(sociality)}{p_end}
 
-{title:Manual}
+
+{title:Stored results}
 
 {pstd}
-A user manual (PDF in the {cmd:manual} folder of the package source) is archived at Zenodo, {browse "https://doi.org/10.5281/zenodo.24398243":doi:10.5281/zenodo.24398243}, all versions. Please cite it by that address and report the package version printed by {cmd:nwlsm version}.
-{p_end}
+The table shows the posterior mean, the posterior standard deviation, the Monte Carlo standard error of the mean (batch means) and the 95 percent
+posterior interval (2.5th and 97.5th percentile) of every coefficient, followed by the same summary for the variance of the positions and of the random effects.
+{cmd:e(b)} holds the posterior means and {cmd:e(V)} the sample covariance of the draws.
+
+{pstd}
+Positions are identified only up to rotation, reflection and translation (in the bilinear model only up to rotation and reflection). {cmd:e(Z)} holds the minimum
+Kullback-Leibler (MKL) positions of latentnet (Handcock, Raftery and Tantrum 2007): the positions, coefficients and random effects that maximise the likelihood of the
+posterior mean tie probabilities, so that the fitted tie probabilities are as close as possible, in the Kullback-Leibler sense, to the posterior mean probabilities.
+The optimisation starts from the draw whose tie probabilities are closest to the posterior mean probabilities, as in latentnet. The MKL fit can have several local optima;
+{opt mklstarts(#)} starts from the {it:#} closest draws instead and keeps the best result. With {opt sender}, {opt receiver} or {opt sociality} the default is 4 starts (deliberately unlike latentnet, which uses one): the estimates of weakly identified random effects have two local optima, and one start ends in the poor one in about one fit in four (latentnet: 3 of 12 seeds on the monk network), which inflates the random-effect parts of the BIC. The fit carries a very weak penalty on the positions and
+the random effects (one thousandth of the posterior precision) that keeps the optimiser from running away along directions in which the likelihood is flat; latentnet has no such
+penalty. The effects of the MKL fit are centred and their means moved into the intercept {cmd:e(mkl_b)}; {cmd:e(mkl_effects)} holds them. {cmd:e(Zmean)} is the mean of the draws, each aligned
+to the MKL positions by Procrustes analysis (rotation and reflection, no scaling); it is shrunken toward the centre. {cmd:e(D)} is the matrix of posterior mean distances between the actors (for
+{opt bilinear}: the posterior mean of minus the inner products), which does not depend on the rotation, and {cmd:e(P)} the matrix of posterior mean tie probabilities.
+These matrices are stored when the number of actors fits into a Stata matrix.
+
+{synoptset 28 tabbed}{...}
+{p2col 5 28 32 2: Stored results}{p_end}
+{p2colreset}{...}
+{synopt :{cmd:e(N)}}number of dyads (pairs for an undirected network){p_end}
+{synopt :{cmd:e(N_nodes)}}number of actors{p_end}
+{synopt :{cmd:e(dim)}, {cmd:e(nsample)}, {cmd:e(burnin)}, {cmd:e(interval)}, {cmd:e(seed)}, {cmd:e(mklstarts)}}settings of the run ({cmd:e(nsample)}: draws in all chains){p_end}
+{synopt :{cmd:e(chains)}, {cmd:e(nsample_chain)}, {cmd:e(threads)}, {cmd:e(clusters)}}number of chains, draws per chain, threads requested (0: the default described under threads()), number of latent clusters{p_end}
+{synopt :{cmd:e(degenerate)}}1 if the network has no ties or every possible tie (all observed values 0 for {cmd:family(poisson)} and {cmd:family(binomial)}), else 0; a red warning is printed then, since the data carry no information on the intercept and its estimate is determined by the prior{p_end}
+{synopt :{cmd:e(rhat)}}Gelman-Rubin statistics (several chains){p_end}
+{synopt :{cmd:e(Q)}, {cmd:e(class)}, {cmd:e(cmeans)}, {cmd:e(lambda)}}latent clusters: membership probabilities, classification, cluster centres, mixing proportions{p_end}
+{synopt :{cmd:e(ll_mean)}, {cmd:e(ll_sd)}}posterior mean and standard deviation of the log likelihood{p_end}
+{synopt :{cmd:e(sigma2_mean)}, {cmd:e(sigma2_sd)}}posterior mean and standard deviation of s2{p_end}
+{synopt :{cmd:e(prior_scale)}, {cmd:e(prior_df)}}scale and degrees of freedom of the prior of s2{p_end}
+{synopt :{cmd:e(mkl_start)}, {cmd:e(mkl_iter)}, {cmd:e(mkl_obj)}}draw that started the MKL fit, its iterations, the maximised log likelihood of the posterior mean tie probabilities{p_end}
+{synopt :{cmd:e(b)}, {cmd:e(V)}}posterior means and covariance of the coefficients{p_end}
+{synopt :{cmd:e(summary)}}mean, sd, Monte Carlo s.e. and 95 percent interval of each coefficient{p_end}
+{synopt :{cmd:e(vsummary)}}the same for sigma2 and the variances of the random effects{p_end}
+{synopt :{cmd:e(tuning)}}acceptance rates (sampling phase) and final step sizes: latent positions, each coefficient, sender, receiver, sociality{p_end}
+{synopt :{cmd:e(Z)}, {cmd:e(Zmean)}}MKL positions; mean of the aligned draws{p_end}
+{synopt :{cmd:e(D)}, {cmd:e(P)}}posterior mean distances; posterior mean tie probabilities{p_end}
+{synopt :{cmd:e(sender)}, {cmd:e(receiver)}, {cmd:e(sociality)}}posterior mean and sd of each effect (one row per actor){p_end}
+{synopt :{cmd:e(mkl_b)}, {cmd:e(mkl_effects)}}coefficients and effects of the MKL fit{p_end}
+{synopt :{cmd:e(influence)}, {cmd:e(outcome)}, {cmd:e(lagvar)}, {cmd:e(ocovariates)}, {cmd:e(weight)}}influence model: "yes"; the outcome and lagged outcome variables; the names of the outcome coefficients; the weight function{p_end}
+{synopt :{cmd:e(neighbors)}, {cmd:e(obvar)}, {cmd:e(osigma_a)}, {cmd:e(osigma_b)}, {cmd:e(prob_positive)}, {cmd:e(ll_outcome)}}number of nearest actors, priors, posterior probability of a positive influence effect, posterior mean log likelihood of the outcomes{p_end}
+{synopt :{cmd:e(W)}, {cmd:e(pred)}}posterior mean weight matrix; outcome, predicted outcome, exposure and influence part by actor{p_end}
+{synopt :{cmd:e(effects)}, {cmd:e(latent)}}the random effects in the model; {cmd:euclidean} or {cmd:bilinear}{p_end}
+{synopt :{cmd:e(family)}, {cmd:e(trials)}, {cmd:e(dispvar)}, {cmd:e(dispdf)}}the family; the number of trials if one number was given; the prior of the dispersion (normal family){p_end}
+{p2colreset}{...}
+
+{pstd}
+The full posterior sample stays in Mata after the fit: {cmd:mata: LsmSample("beta")} (draws by coefficient), {cmd:"llk"}, {cmd:"s2"} (one column for each cluster with {opt clusters()}), {cmd:"class"} (the corrected memberships by draw), {cmd:"lambda"}, {cmd:"chains"}, {cmd:"ev"}
+(variances of the sender, receiver and sociality effects), {cmd:"E"} (the effects by draw), {cmd:"Z"}
+(one row per draw: the positions by actor, then dimension), {cmd:"Zalign"} (the aligned mean positions) and {cmd:"mkl"} (the MKL positions).
 
 
-{title:Reference}
+{title:References}
 
 {p 4 8 2}Hoff, P. D., Raftery, A. E. and Handcock, M. S. 2002. Latent space approaches to social network analysis. Journal of the American Statistical Association 97: 1090-1098.{p_end}
 {p 4 8 2}Handcock, M. S., Raftery, A. E. and Tantrum, J. M. 2007. Model-based clustering for social networks. Journal of the Royal Statistical Society A 170: 301-354.{p_end}
@@ -331,5 +361,57 @@ A user manual (PDF in the {cmd:manual} folder of the package source) is archived
 {p 4 8 2}Krivitsky, P. N. and Handcock, M. S. 2008. Fitting position latent cluster models for social networks with latentnet. Journal of Statistical Software 24(5).{p_end}
 {p 4 8 2}Krivitsky, P. N., Handcock, M. S., Raftery, A. E. and Hoff, P. D. 2009. Representing degree distributions, clustering, and homophily in social networks with latent cluster random effects models. Social Networks 31: 204-213.{p_end}
 
+
+{marker plugin}{...}
+{title:Compiled plugin and Mata library}
+
+{pstd}
+{cmd:net install} installs the compiled plugins (macOS, Linux and Windows) and the compiled Mata library of {cmd:nwlsm}.
+
+{pstd}
+{bf:Plugin.} If the plugin of your platform is missing, older than the {cmd:.ado} files or does not work on your computer, compile it there with
+{cmd:nwinstall, buildplugin(nwlsm)}. It fetches the C source, compiles it with the C compiler of your computer (macOS, Linux and Windows) and installs the
+plugin. Restart Stata afterwards. {help nwinstall##buildplugin:nwinstall} says which compiler is needed. The C source also comes with
+{cmd:net get nwlsm, from(https://raw.githubusercontent.com/thomas-u-grund/nwlsm/main)}, which copies it into the current directory, and is in the folder
+{cmd:native/} of the repository at {browse "https://github.com/thomas-u-grund/nwlsm"}.
+
+{pstd}
+{bf:Mata library.} If the Mata library of {cmd:nwlsm} (lnwlsm.mlib) does not load in your Stata, for example with r(3499) because a newer Stata built it,
+build it with your own Stata: {cmd:nwinstall, buildmata(nwlsm)}. Restart Stata afterwards. The library is compiled against the core library, so if the core
+library does not load either, use {cmd:nwinstall, buildmata(all)}. The build clears the data and the Mata objects in memory. See {help nwinstall##buildmata:nwinstall}.
+
+
+{marker manual}{...}
+{title:Manual}
+
+{pstd}
+A user manual (PDF in the {cmd:manual} folder of the package source) is archived at Zenodo, {browse "https://doi.org/10.5281/zenodo.24398243":doi:10.5281/zenodo.24398243}, all versions. Please cite it by that address and report the package version printed by {cmd:nwlsm version}.
+{p_end}
+
+
+{marker version}{...}
+{marker provenance}{...}
+{title:Version}
+
+{p 8 17 2}
+{cmd:nwlsm version}
+{p_end}
+
+{pstd}
+{cmd:nwlsm version} displays the installed release of {cmd:nwlsm} and stores it in {cmd:r(version)} and {cmd:r(date)}. {cmd:nwversion} lists the core and all installed model packages.
+
+
+{title:Author}
+
+{pstd}
+Thomas U. Grund, RWTH Aachen University{break}
+{browse "https://github.com/thomas-u-grund/nwlsm"}
+
+
+{title:Also see}
+
+{pstd}
+{help nwcommands}, {help nwset}
+
 {hline}
-{pstd}{it:nwlsm version 1.0.7, 29 November 2026}{p_end}{* nwversion}
+{pstd}{it:nwlsm version 1.0.8, 1 December 2026}{p_end}{* nwversion}
