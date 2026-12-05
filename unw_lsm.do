@@ -60,6 +60,12 @@ capture mata: mata drop LsmPlotDraws()
 capture mata: mata drop LsmPlotDrawStore()
 capture mata: mata drop LsmBic()
 capture mata: mata drop LsmWaic()
+capture mata: mata drop LsmAme()
+capture mata: mata drop LsmAmeSummary()
+capture mata: mata drop lsm_rankavg()
+capture mata: mata drop lsm_zscores()
+capture mata: mata drop cov2()
+capture mata: mata drop lsm_quantile()
 capture mata: mata drop LsmMle()
 capture mata: mata drop lsm_mle_eval()
 capture mata: mata drop lsm_impute()
@@ -114,7 +120,7 @@ real scalar LsmNativeAvailable()
 	return(fileexists(p))
 }
 
-real scalar LSM_PROTOCOL_NEEDED() return(7)
+real scalar LSM_PROTOCOL_NEEDED() return(8)
 
 class LsmNat {
 	real scalar isopen, L
@@ -2123,6 +2129,363 @@ void LsmMle(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 	else if (fam == 1) __nwlsm_mleP = exp(Eta)
 	else if (fam == 2) __nwlsm_mleP = tr :/ (1 :+ exp(-Eta))
 	else __nwlsm_mleP = Eta
+}
+
+// sample quantile (R's type 7) of a column vector
+real scalar lsm_quantile(real colvector x, real scalar pr)
+{
+	real colvector sx
+	real scalar h, f, lo, hi
+
+	sx = sort(x, 1)
+	h = (rows(sx) - 1) * pr + 1
+	lo = floor(h)
+	hi = min((lo + 1, rows(sx)))
+	f = h - lo
+	return(sx[lo] + f * (sx[hi] - sx[lo]))
+}
+
+// sample covariance of two column vectors
+real scalar cov2(real colvector x, real colvector y)
+{
+	return(quadcross(x :- mean(x), y :- mean(y)) / (rows(x) - 1))
+}
+
+// average ranks of a column vector (missing stay missing)
+real colvector lsm_rankavg(real colvector v)
+{
+	real colvector r, ok, o, sv
+	real scalar m, i, j, k
+
+	r = J(rows(v), 1, .)
+	ok = selectindex(v :< .)
+	if (rows(ok) == 0) return(r)
+	sv = v[ok]
+	o = order(sv, 1)
+	m = rows(sv)
+	i = 1
+	while (i <= m) {
+		j = i
+		while (j < m) {
+			if (sv[o[j + 1]] == sv[o[i]]) j++
+			else break
+		}
+		for (k = i; k <= j; k++) r[ok[o[k]]] = (i + j) / 2
+		i = j + 1
+	}
+	return(r)
+}
+
+// amen's zscores(): qnorm(rank / (1 + number of observed values))
+real colvector lsm_zscores(real colvector v)
+{
+	return(invnormal(lsm_rankavg(v) :/ (1 + sum(v :< .))))
+}
+
+// nwame: the additive and multiplicative effects model of amen::ame (see native/ame.h). Y0: n x n (missing = .), X: p blocks of n x n stacked (the intercept is the first block when hasint),
+// fam: 0 nrm, 1 bin, 2 ord, 3 cbin, 4 frn, 5 rrl, 6 tob; pr = (nu0, s20, asp, eta0, kappa0, g) with -1 for the amen defaults, sab0/suv0: 0 x 0 for the defaults.
+// nm: the names of the Stata matrices to fill: draws (nsave x (p + 5): beta, Sab11, Sab12, Sab22, rho, s2), APM, BPM, UVPM, YPM, EZ, U, V, Zend
+void LsmAme(real matrix Y0, real matrix X, real scalar fam, real scalar R, real scalar rvar, real scalar cvar, real scalar dcor, real scalar nscan, real scalar burn,
+	real scalar odens, real scalar seed, real colvector odmaxin, real rowvector pr, real scalar hasint, real matrix sab0in, real matrix suv0in, string rowvector nm)
+{
+	external __nwame_dr
+	class LsmNat scalar N
+	real scalar n, p, i, j, k, l, ymx, K, g, nu0, s20, asp, eta0, kappa0, q, nsave, nout, ymode, ybar, mu, vscale, vdfmlt, dn, s2, rho, mx, mn, nexp
+	real matrix Y, Z, XX, mX, iV0, V0, YL, E, Sab0, Suv0, ZA, PHAT, YB, Ep, Sab, Suv, U, V, DD, res2, Vt, ZZ, tmp, uYm
+	real colvector odmax, odobs, o, v, a, b, beta, uY, blob, res, sv, ib, vd, ordr, rk, cnt
+	real rowvector cm
+	string scalar nme
+
+	n = rows(Y0)
+	p = rows(X) / n
+	Y = Y0
+	for (i = 1; i <= n; i++) Y[i, i] = .
+	if (fam == 1 | fam == 3) Y = (editmissing(Y, 0) :> 0) :/ (Y :< .)
+	odobs = rowsum((editmissing(Y, 0) :> 0) :* (Y :< .))
+	odmax = (rows(odmaxin) == n ? odmaxin : J(n, 1, max(odobs)))
+	ymx = 0
+	YL = J(n, 1, 0)
+	K = 0
+	uY = J(1, 1, 0)
+	if (fam == 4 | fam == 5) {
+		ymx = max(odobs)
+		YL = J(n, max((ymx, 1)), 0)
+		for (i = 1; i <= n; i++) {
+			v = Y[i, .]'
+			ordr = selectindex((v :< .) :& (v :> 0))
+			if (rows(ordr) > 0) {
+				o = order((v[ordr], runiform(rows(ordr), 1)), (1, 2))
+				rk = J(rows(ordr), 1, .)
+				rk[o] = (1::rows(ordr))
+				for (k = 1; k <= rows(ordr); k++) {
+					Y[i, ordr[k]] = rk[k]
+					YL[i, rk[k]] = ordr[k]
+				}
+			}
+		}
+	}
+	if (fam == 2) {
+		v = sort(select(vec(Y), vec(Y) :< .), 1)
+		uY = v[1]
+		for (k = 2; k <= rows(v); k++) if (v[k] != uY[rows(uY)]) uY = uY \ v[k]
+		K = rows(uY)
+		for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
+			if (Y[i, j] < .) {
+				for (k = 1; k <= K; k++) if (uY[k] == Y[i, j]) {
+					Y[i, j] = k
+					break
+				}
+			}
+		}
+	}
+	// priors
+	nu0 = (pr[1] > 0 ? pr[1] : 1)
+	s20 = (pr[2] > 0 ? pr[2] : 1)
+	asp = (pr[3] >= 0 ? pr[3] : 1)
+	q = 2 * R
+	nexp = sum(Y :< .)
+	if (fam == 0 | fam == 6) {
+		g = (pr[6] > 0 ? pr[6] : nexp * variance(select(vec(Y), vec(Y) :< .)) * (fam == 6 ? 4 : 1))
+		Sab0 = I(2)
+		Suv0 = I(max((q, 1)))
+		eta0 = 4
+		kappa0 = 2 + q
+	}
+	else {
+		ymode = .
+		v = select(vec(Y), vec(Y) :< .)
+		uYm = sort(v, 1)
+		// the most frequent value (the first of equal frequencies)
+		{
+			real scalar bestc, c, t
+			bestc = 0
+			t = 1
+			while (t <= rows(uYm)) {
+				c = 1
+				while (t + c <= rows(uYm)) {
+					if (uYm[t + c] == uYm[t]) c++
+					else break
+				}
+				if (c > bestc) {
+					bestc = c
+					ymode = uYm[t]
+				}
+				t = t + c
+			}
+		}
+		YB = (Y :!= ymode) :/ (Y :< .)
+		ybar = mean(select(vec(YB), vec(YB) :< .))
+		mu = invnormal(ybar)
+		Ep = (YB :- ybar) :/ normalden(invnormal(ybar))
+		for (i = 1; i <= n; i++) Ep[i, i] = 0
+		a = J(n, 1, 0)
+		b = J(n, 1, 0)
+		for (i = 1; i <= n; i++) {
+			v = Ep[i, .]'
+			a[i] = (any(v :< .) ? mean(select(v, v :< .)) : 0)
+			v = Ep[., i]
+			b[i] = (any(v :< .) ? mean(select(v, v :< .)) : 0)
+		}
+		vscale = 0.5 * (variance(a) + variance(b))
+		PHAT = normal(mu :+ a * J(1, n, 1) + J(n, 1, 1) * b')
+		vdfmlt = 0.25 / mean(vec(PHAT :* (1 :- PHAT)))
+		Sab0 = (rows(sab0in) == 2 ? sab0in : I(2) * vscale)
+		Suv0 = (rows(suv0in) == q & q > 0 ? suv0in : I(max((q, 1))) * vscale)
+		eta0 = (pr[4] > 0 ? pr[4] : round(4 * vdfmlt))
+		kappa0 = (pr[5] > 0 ? pr[5] : round((q + 2) * vdfmlt))
+		g = (pr[6] > 0 ? pr[6] : nexp)
+	}
+	if (rows(sab0in) == 2) Sab0 = sab0in
+	// design summaries (all n^2 cells, as amen's precomputeX)
+	mX = J(n * n, p, 0)
+	for (k = 1; k <= p; k++) mX[., k] = vec(X[((k - 1) * n + 1)..(k * n), .]')
+	XX = cross(mX, mX)
+	iV0 = J(0, 0, .)
+	if (p > 0) {
+		iV0 = XX / g + diag(diagonal(XX)) / g^2
+		if (hasint) {
+			V0 = invsym(iV0)
+			V0[1, 1] = V0[1, 1] + sqrt(g) - g / n^2
+			iV0 = invsym(V0)
+		}
+	}
+	// start values
+	Z = J(n, n, .)
+	if (fam == 0) Z = Y
+	else if (fam == 6) {
+		Z = Y
+		v = select(vec(Y), (vec(Y) :< .) :& (vec(Y) :> 0))
+		dn = sqrt(variance(v))
+		for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) if (Y[i, j] < . & Y[i, j] <= 0 & i != j) Z[i, j] = invnormal(runiform(1, 1) * 0.5) * 2 * dn
+	}
+	else if (fam == 1) {
+		Z = colshape(lsm_zscores(vec(Y')), n)
+		mx = -1e300
+		mn = 1e300
+		for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
+			if (Y[i, j] == 0 & Z[i, j] > mx) mx = Z[i, j]
+			if (Y[i, j] == 1 & Z[i, j] < mn) mn = Z[i, j]
+		}
+		Z = Z :- 0.5 * (mx + mn)
+	}
+	else if (fam == 2) Z = colshape(lsm_zscores(vec(Y')), n)
+	else if (fam == 5) {
+		for (i = 1; i <= n; i++) Z[i, .] = lsm_zscores(Y[i, .]')'
+	}
+	else { // 3, 4
+		for (i = 1; i <= n; i++) {
+			v = lsm_zscores(Y[i, .]')
+			ordr = selectindex((Y[i, .]' :< .) :& (Y[i, .]' :> 0))
+			if (rows(ordr) > 0) {
+				if (min(v[ordr]) < 0) v[ordr] = v[ordr] :- min(v[ordr]) :+ 0.001
+			}
+			if (rows(ordr) < odmax[i]) {
+				ib = selectindex((Y[i, .]' :< .) :& (Y[i, .]' :== 0))
+				if (rows(ib) > 0) if (max(v[ib]) > 0) v[ib] = v[ib] :- max(v[ib]) :- 0.001
+			}
+			Z[i, .] = v'
+		}
+	}
+	mu = mean(select(vec(Z), vec(Z) :< .))
+	a = J(n, 1, 0)
+	b = J(n, 1, 0)
+	for (i = 1; i <= n; i++) {
+		v = Z[i, .]'
+		a[i] = (any(v :< .) ? mean(select(v, v :< .)) : 0)
+		v = Z[., i]
+		b[i] = (any(v :< .) ? mean(select(v, v :< .)) : 0)
+	}
+	ZA = mu :+ a * J(1, n, 1) + J(n, 1, 1) * b'
+	for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) if (Z[i, j] >= .) Z[i, j] = ZA[i, j]
+	beta = J(p, 1, 0)
+	if (p > 0) beta = invsym(XX + I(p)) * cross(mX, vec(Z'))
+	E = Z
+	for (k = 1; k <= p; k++) E = E - beta[k] * X[((k - 1) * n + 1)..(k * n), .]
+	a = rowsum(E) / n * rvar
+	b = colsum(E)' / n * cvar
+	Sab = J(2, 2, 0)
+	if (rvar & cvar) {
+		Sab = (variance(a), cov2(a, b) \ cov2(a, b), variance(b))
+	}
+	else if (rvar) Sab[1, 1] = variance(a)
+	else if (cvar) Sab[2, 2] = variance(b)
+	if (rvar == 0) Sab[1, 1] = 1
+	if (cvar == 0) Sab[2, 2] = 1
+	Sab = Sab + 1e-6 * I(2)
+	E = E - a * J(1, n, 1) - J(n, 1, 1) * b'
+	s2 = 1
+	if (fam == 0 | fam == 6) s2 = mean(vec(E :^ 2))
+	rho = 0
+	if (dcor) {
+		real colvector eu, el
+		eu = J(0, 1, .)
+		el = J(0, 1, .)
+		for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) {
+			eu = eu \ E[i, j]
+			el = el \ E[j, i]
+		}
+		rho = max((-0.9, min((0.9, cov2(eu, el) / sqrt(variance(eu) * variance(el))))))
+	}
+	U = J(n, R, 0)
+	V = J(n, R, 0)
+	if (R > 0) {
+		Vt = J(0, 0, .)
+		sv = J(0, 1, .)
+		svd(E, ZZ, sv, Vt)
+		for (k = 1; k <= R; k++) {
+			U[., k] = ZZ[., k] * sqrt(sv[k])
+			V[., k] = Vt[k, .]' * sqrt(sv[k])
+		}
+	}
+	Suv = I(max((q, 1)))
+	// the block for the plugin
+	blob = (LSM_PROTOCOL_NEEDED() \ n \ fam \ R \ p \ rvar \ cvar \ dcor \ nscan \ burn \ odens \ seed \ nu0 \ s20 \ asp \ eta0 \ kappa0 \ ymx \ K \ 0)
+	if (p > 0) blob = blob \ vec(iV0') \ J(p, 1, 0)
+	blob = blob \ vec(Sab0') \ (q > 0 ? vec(Suv0') : J(0, 1, .)) \ s2 \ rho \ vec(Sab') \ (q > 0 ? vec(Suv') : J(0, 1, .)) \ beta \ a \ b \ (R > 0 ? vec(U') \ vec(V') : J(0, 1, .))
+	blob = blob \ vec(Z') \ vec(editmissing(Y, -1e300)') \ odmax \ odobs
+	if (ymx > 0) blob = blob \ vec(YL')
+	if (K > 0) blob = blob \ uY
+	for (k = 1; k <= p; k++) blob = blob \ vec(X[((k - 1) * n + 1)..(k * n), .]')
+	nsave = floor((burn + nscan) / odens) - floor(burn / odens)
+	nout = nsave * (p + 5) + 2 * n + 2 * n * n + n * n + 2 * n * R
+	N.open()
+	N.L = 0
+	N.append(blob)
+	N.L = rows(blob)
+	res = N.call("30 " + strofreal(rows(blob), "%20.0f"), nout)
+	N.close()
+	if (hasmissing(res)) {
+		errprintf("nwame: the sampler failed (not enough memory, or the plugin does not match the package)\n")
+		exit(498)
+	}
+	l = 0
+	__nwame_dr = colshape(res[(l + 1)..(l + nsave * (p + 5))]', p + 5)
+	l = l + nsave * (p + 5)
+	st_matrix(nm[2], res[(l + 1)..(l + n)] / nsave)
+	l = l + n
+	st_matrix(nm[3], res[(l + 1)..(l + n)] / nsave)
+	l = l + n
+	st_matrix(nm[4], colshape(res[(l + 1)..(l + n * n)]', n) / nsave)
+	l = l + n * n
+	tmp = colshape(res[(l + 1)..(l + n * n)]', n) / nsave
+	for (i = 1; i <= n; i++) tmp[i, i] = .
+	if (fam == 2) tmp = tmp
+	st_matrix(nm[5], tmp)
+	l = l + n * n
+	st_matrix(nm[6], colshape(res[(l + 1)..(l + n * n)]', n))
+	l = l + n * n
+	if (R > 0) {
+		st_matrix(nm[7], colshape(res[(l + 1)..(l + n * R)]', R))
+		l = l + n * R
+		st_matrix(nm[8], colshape(res[(l + 1)..(l + n * R)]', R))
+	}
+	st_numscalar(nm[9], nsave)
+	st_matrix(nm[10], Y)
+	st_matrix(nm[11], (K > 0 ? uY : J(1, 1, 0)))
+}
+
+// summaries of the draws of nwame: DR = nsave x (p + 5); B (1 x p means), V (p x p covariance), T (p x 5: mean, sd, mcse, 2.5%, 97.5%), VCm (5 x 5 for va cab vb rho ve), BETA (draws of beta), VC (draws of the variance parameters)
+void LsmAmeSummary(real scalar p, string scalar B, string scalar V, string scalar T, string scalar VCm)
+{
+	external __nwame_dr
+	real matrix D, Dc, TT, Dv
+	real scalar k, S
+	real rowvector mc
+
+	D = __nwame_dr
+	S = rows(D)
+	if (p > 0) {
+		Dc = D[., 1..p]
+		st_matrix(B, mean(Dc))
+		st_matrix(V, variance(Dc))
+		mc = lsm_mcse(Dc)
+		TT = J(p, 5, .)
+		for (k = 1; k <= p; k++) {
+			TT[k, 1] = mean(Dc[., k])
+			TT[k, 2] = sqrt(variance(Dc[., k]))
+			TT[k, 3] = mc[k]
+			TT[k, 4] = lsm_quantile(Dc[., k], 0.025)
+			TT[k, 5] = lsm_quantile(Dc[., k], 0.975)
+		}
+		st_matrix(T, TT)
+	}
+	else {
+		st_matrix(B, J(1, 1, 0))
+		st_matrix(V, J(1, 1, 0))
+		st_matrix(T, J(1, 5, .))
+	}
+	Dv = D[., (p + 1)..(p + 5)]
+	// Sab12 is stored as the covariance cab; the columns are va, cab, vb, rho, ve
+	mc = lsm_mcse(Dv)
+	TT = J(5, 5, .)
+	for (k = 1; k <= 5; k++) {
+		TT[k, 1] = mean(Dv[., k])
+		TT[k, 2] = sqrt(variance(Dv[., k]))
+		TT[k, 3] = mc[k]
+		TT[k, 4] = lsm_quantile(Dv[., k], 0.025)
+		TT[k, 5] = lsm_quantile(Dv[., k], 0.975)
+	}
+	st_matrix(VCm, TT)
 }
 
 end

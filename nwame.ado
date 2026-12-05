@@ -1,0 +1,219 @@
+*! version 1.0.8  01dec2026 nwame
+* Copyright (C) 2026 Thomas U. Grund. Part of nwlsm; GNU GPL-3 (see LICENSE).
+* nwame: additive and multiplicative effects model of the R package amen (ame()): sender and receiver effects, multiplicative effects u_i'v_j,
+* correlation within dyads; families nrm, tob, bin, ord, cbin, frn, rrl. The sampler is in the plugin of nwlsm (native/ame.h).
+capture program drop nwame
+program nwame, eclass
+	version 14
+	_nwlsm_libcheck
+	syntax anything(name=netname) , FAMily(string) [R(integer 0) NORvar NOCvar NODcor NOCOnstant EDGEcov(string) ROWcov(varlist numeric) COLcov(varlist numeric) ///
+		ODMax(integer -1) SAVEDraws(string) NSCan(integer 10000) BURn(integer 500) ODens(integer 25) SEED(integer 1) NU0(real -1) S20(real -1) ASP(integer -1) ETA0(real -1) KAPpa0(real -1) G(real -1)]
+	set more off
+	_nwsyntax `netname', max(1)
+	if "`is2mode'" == "true" {
+		di as error "nwame fits one-mode networks."
+		exit 198
+	}
+	local fam = lower("`family'")
+	local code = cond("`fam'" == "nrm", 0, cond("`fam'" == "bin", 1, cond("`fam'" == "ord", 2, cond("`fam'" == "cbin", 3, cond("`fam'" == "frn", 4, cond("`fam'" == "rrl", 5, cond("`fam'" == "tob", 6, -1)))))))
+	if `code' < 0 {
+		di as error "family() must be nrm, tob, bin, ord, cbin, frn or rrl"
+		exit 198
+	}
+	if `r' < 0 | `r' > 10 {
+		di as error "r() must be between 0 and 10"
+		exit 198
+	}
+	if `nscan' < 10 | `burn' < 0 | `odens' < 1 | `nscan' < `odens' {
+		di as error "nscan() must be at least 10 and at least odens(); burn() must not be negative"
+		exit 198
+	}
+	if `nodes' < 4 {
+		di as error "the network needs at least 4 actors"
+		exit 198
+	}
+	local rvar = ("`norvar'" == "")
+	local cvar = ("`nocvar'" == "")
+	local dcor = ("`nodcor'" == "")
+	if "`fam'" == "rrl" local rvar 0
+	if `dcor' & "`directed'" != "true" {
+		di as text "(note: the network is undirected; nwame treats it as a directed network with a symmetric matrix and no dyad correlation)"
+		local dcor 0
+	}
+	local hasint = ("`noconstant'" == "" & !inlist("`fam'", "rrl", "ord"))
+	mata: __nwame_y = *(`netobj'->get_matrix())
+	local n = `nodes'
+	mata: __nwame_x = J(0, `n', .)
+	local names
+	if `hasint' {
+		mata: __nwame_x = __nwame_x \ J(`n', `n', 1)
+		local names _cons
+	}
+	if "`rowcov'`colcov'" != "" {
+		if _N != `n' {
+			capture mata: mata drop __nwame_y __nwame_x
+			di as error "{p 0 0 2}rowcov() and colcov() need one observation per actor in the current dataset, in the order of the actors of {bf:`netname'} (the dataset has `=_N' observations, the network `n' actors).{p_end}"
+			exit 198
+		}
+		_nwrowalign `netname'
+	}
+	foreach v of local rowcov {
+		mata: st_local("__hm", strofreal(hasmissing(st_data(., "`v'"))))
+		if `__hm' {
+			capture mata: mata drop __nwame_y __nwame_x
+			di as error "rowcov(): `v' has missing values"
+			exit 416
+		}
+		mata: __nwame_x = __nwame_x \ (st_data(., "`v'") * J(1, `n', 1))
+		local names `names' `v'_row
+	}
+	foreach v of local colcov {
+		mata: st_local("__hm", strofreal(hasmissing(st_data(., "`v'"))))
+		if `__hm' {
+			capture mata: mata drop __nwame_y __nwame_x
+			di as error "colcov(): `v' has missing values"
+			exit 416
+		}
+		mata: __nwame_x = __nwame_x \ (J(`n', 1, 1) * st_data(., "`v'")')
+		local names `names' `v'_col
+	}
+	foreach c of local edgecov {
+		capture _nwsyntax `c', max(1) other(__ec)
+		if !_rc {
+			if "`__ecis2mode'" == "true" | `__ecnodes' != `n' {
+				capture mata: mata drop __nwame_y __nwame_x
+				di as error "{p 0 0 2}the edge covariate {bf:`c'} must be a one-mode network of the same `n' actors as {bf:`netname'}.{p_end}"
+				exit 198
+			}
+			mata: __nwame_x = __nwame_x \ editmissing(*(`__ecnetobj'->get_matrix()), 0)
+		}
+		else {
+			capture confirm matrix `c'
+			if _rc {
+				capture mata: mata drop __nwame_y __nwame_x
+				di as error "{p 0 0 2}edgecov(): {bf:`c'} is neither a network nor a Stata matrix.{p_end}"
+				exit 198
+			}
+			if rowsof(`c') != `n' | colsof(`c') != `n' {
+				capture mata: mata drop __nwame_y __nwame_x
+				di as error "{p 0 0 2}the matrix {bf:`c'} must have `n' rows and columns.{p_end}"
+				exit 198
+			}
+			mata: __nwame_x = __nwame_x \ editmissing(st_matrix("`c'"), 0)
+		}
+		local names `names' edgecov_`c'
+	}
+	local p : word count `names'
+	if inlist("`fam'", "bin", "cbin", "frn", "rrl", "ord") {
+		mata: st_local("__nobs", strofreal(sum(__nwame_y :< .)))
+	}
+	tempname DR APM BPM UVM YPM ZEND UM VM NS YUSED UYV
+	local nm "`DR' `APM' `BPM' `UVM' `YPM' `ZEND' `UM' `VM' `NS' `YUSED' `UYV'"
+	local odm = `odmax'
+	mata: __nwame_od = J(0, 1, .)
+	if `odm' > 0 mata: __nwame_od = J(`n', 1, `odm')
+	capture noisily mata: LsmAme(__nwame_y, __nwame_x, `code', `r', `rvar', `cvar', `dcor', `nscan', `burn', `odens', `seed', __nwame_od, ///
+		(`nu0', `s20', `asp', `eta0', `kappa0', `g'), `hasint', J(0, 0, .), J(0, 0, .), tokens("`nm'"))
+	local rc = _rc
+	capture mata: mata drop __nwame_y __nwame_x __nwame_od
+	if `rc' exit `rc'
+	* summaries of the draws
+	tempname B V T VCm
+	mata: LsmAmeSummary(`p', "`B'", "`V'", "`T'", "`VCm'")
+	local nsave = scalar(`NS')
+	local allnames `names'
+	if `p' > 0 {
+		matrix colnames `B' = `allnames'
+		matrix rownames `V' = `allnames'
+		matrix colnames `V' = `allnames'
+		matrix rownames `T' = `allnames'
+	}
+	matrix colnames `T' = mean sd mcse lower95 upper95
+	matrix rownames `VCm' = va cab vb rho ve
+	matrix colnames `VCm' = mean sd mcse lower95 upper95
+	local nobs = `n' * (`n' - 1)
+	if `p' > 0 ereturn post `B' `V', obs(`nobs')
+	else {
+		tempname B0 V0
+		matrix `B0' = 0
+		matrix `V0' = 0
+		matrix colnames `B0' = _none
+		matrix rownames `V0' = _none
+		matrix colnames `V0' = _none
+		ereturn post `B0' `V0', obs(`nobs')
+	}
+	ereturn local cmd "nwame"
+	ereturn local network "`netname'"
+	ereturn local family "`fam'"
+	ereturn local covariates "`names'"
+	ereturn local title "Additive and multiplicative effects model (amen), `fam' family"
+	ereturn local estat_cmd "nwame_estat"
+	ereturn local rvar = cond(`rvar', "yes", "no")
+	ereturn scalar N_nodes = `n'
+	ereturn scalar R = `r'
+	ereturn scalar nscan = `nscan'
+	ereturn scalar burn = `burn'
+	ereturn scalar odens = `odens'
+	ereturn scalar nsave = `nsave'
+	ereturn scalar seed = `seed'
+	ereturn scalar dcor = `dcor'
+	ereturn matrix coeftable = `T'
+	ereturn matrix vc = `VCm'
+	tempname Mx
+	matrix `Mx' = `APM'
+	ereturn matrix APM = `Mx'
+	matrix `Mx' = `BPM'
+	ereturn matrix BPM = `Mx'
+	matrix `Mx' = `UVM'
+	ereturn matrix UVPM = `Mx'
+	matrix `Mx' = `YPM'
+	ereturn matrix YPM = `Mx'
+	if `r' > 0 {
+		matrix `Mx' = `UM'
+		ereturn matrix Ufac = `Mx'
+		matrix `Mx' = `VM'
+		ereturn matrix Vfac = `Mx'
+	}
+	if `"`savedraws'"' != "" {
+		preserve
+		clear
+		mata: st_addobs(rows(__nwame_dr))
+		local vn `allnames' va cab vb rho ve
+		local k 0
+		foreach v of local vn {
+			local ++k
+			local v2 = subinstr("`v'", "_cons", "cons", .)
+			quietly mata: st_store(., st_addvar("double", "`v2'"), __nwame_dr[., `k'])
+		}
+		quietly save `"`savedraws'"', replace
+		restore
+	}
+	* output
+	di
+	di as text "{hline 78}"
+	di as text e(title)
+	di as text "Network: " as result "`netname'" as text " (`n' actors)" _col(46) as text "Multiplicative dimensions: " as result `r'
+	di as text "Draws: " as result `nsave' as text "  (scans " as result `nscan' as text ", burn-in " as result `burn' as text ", every " as result `odens' as text ")" _col(60) as text "Seed: " as result `seed'
+	di as text "{hline 78}"
+	di as text _col(1) "Regression coefficients" _col(30) "Mean" _col(40) "Sd" _col(48) "MC s.e." _col(58) "Lower 95%" _col(69) "Upper 95%"
+	di as text "{hline 78}"
+	local k 0
+	foreach nme of local allnames {
+		local ++k
+		matrix `T' = e(coeftable)
+		di as text %-28s abbrev("`nme'", 28) as result _col(26) %9.4f e(coeftable)[`k', 1] _col(36) %9.4f e(coeftable)[`k', 2] _col(46) %9.4f e(coeftable)[`k', 3] _col(56) %9.4f e(coeftable)[`k', 4] _col(67) %9.4f e(coeftable)[`k', 5]
+	}
+	if `p' == 0 di as text "(no regression coefficients)"
+	di as text "{hline 78}"
+	di as text "Variance parameters"
+	local k 0
+	foreach nme in "var of sender effects (va)" "cov(sender, receiver) (cab)" "var of receiver effects (vb)" "within-dyad correlation (rho)" "residual variance (ve)" {
+		local ++k
+		if inlist(`k', 4) & !`dcor' continue
+		if `k' == 5 & !inlist("`fam'", "nrm", "tob") continue
+		if `k' <= 3 & ((`k' == 1 & !`rvar') | (`k' == 3 & !`cvar') | (`k' == 2 & !(`rvar' & `cvar'))) continue
+		di as text %-28s "`nme'" as result _col(26) %9.4f e(vc)[`k', 1] _col(36) %9.4f e(vc)[`k', 2] _col(46) %9.4f e(vc)[`k', 3] _col(56) %9.4f e(vc)[`k', 4] _col(67) %9.4f e(vc)[`k', 5]
+	}
+	di as text "{hline 78}"
+	di as text "{p 0 0 2}Posterior means of the sender and receiver effects: e(APM), e(BPM); of the multiplicative term u_i'v_j: e(UVPM); of the simulated network: e(YPM); draws: Mata matrix {bf:__nwame_dr} and the {bf:savedraws()} file. The multiplicative effects are identified up to rotation: use e(UVPM).{p_end}"
+end

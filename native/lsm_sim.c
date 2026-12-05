@@ -59,7 +59,7 @@
 #include <unistd.h>
 #endif
 
-#define LSM_PROTOCOL 7
+#define LSM_PROTOCOL 8
 #define HDR 20
 
 /* Threads (pthreads; _beginthreadex on Windows). Only the independent work items (chains, Kullback-Leibler blocks, MKL starts) use them. */
@@ -1353,6 +1353,8 @@ done:
 	return rc;
 }
 
+#include "ame.h"
+
 STDLL stata_call(int argc, char *argv[]) {
 	char *buf, *tok;
 	int code, rc = 0;
@@ -1369,6 +1371,7 @@ STDLL stata_call(int argc, char *argv[]) {
 	if (code == 99) { free(buf); SF_vstore(2, 1, (ST_double)LSM_PROTOCOL); return 0; }
 	tok = strtok(NULL, " \t");
 	L = tok ? (long)atof(tok) : 0;
+	if (code == 30) { free(buf); return run_ame(L); }
 	rc = model_read(&g, L);
 	if (rc) { free(buf); SF_error("lsm_sim: the model block is invalid (plugin and package versions do not match?)\n"); return rc; }
 	if (!state_alloc(&s, &g)) { free(buf); model_free(&g); SF_error("lsm_sim: not enough memory\n"); return 909; }
