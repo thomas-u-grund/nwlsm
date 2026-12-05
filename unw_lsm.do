@@ -61,6 +61,8 @@ capture mata: mata drop LsmPlotDrawStore()
 capture mata: mata drop LsmBic()
 capture mata: mata drop LsmWaic()
 capture mata: mata drop LsmAme()
+capture mata: mata drop LsmHier()
+capture mata: mata drop lsm_sumtab()
 capture mata: mata drop LsmAmeSummary()
 capture mata: mata drop lsm_rankavg()
 capture mata: mata drop lsm_zscores()
@@ -2486,6 +2488,95 @@ void LsmAmeSummary(real scalar p, string scalar B, string scalar V, string scala
 		TT[k, 5] = lsm_quantile(Dv[., k], 0.975)
 	}
 	st_matrix(VCm, TT)
+}
+
+// mean, sd, Monte Carlo s.e., 2.5% and 97.5% quantiles of each column
+real matrix lsm_sumtab(real matrix D)
+{
+	real matrix T
+	real rowvector mc
+	real scalar k
+
+	T = J(cols(D), 5, .)
+	mc = lsm_mcse(D)
+	for (k = 1; k <= cols(D); k++) {
+		T[k, 1] = mean(D[., k])
+		T[k, 2] = sqrt(variance(D[., k]))
+		T[k, 3] = mc[k]
+		T[k, 4] = lsm_quantile(D[., k], 0.025)
+		T[k, 5] = lsm_quantile(D[., k], 0.975)
+	}
+	return(T)
+}
+
+// Hierarchical model for the outcome coefficients of J networks (nwlsmhier): beta_j ~ N(mu, diag(tau2)), mu_k ~ N(0, obvar), tau2_k ~ inverse gamma (ta, tb).
+// DD: (J S) x P, the posterior draws of the P outcome coefficients of network j in rows (j - 1) S + 1 .. j S, each from the single-network fit with the prior N(0, obvar I).
+// The conditional posterior of beta_j given (mu, tau2) is the posterior of the single fit reweighted by N(beta | mu, tau2) / N(beta | 0, obvar): independence Metropolis steps
+// whose proposals are the stored draws of the network (nprop per sweep), then Gibbs steps for mu and tau2. Results: MU (iters x P), TAU2 (iters x P), BM (J x P posterior means of beta_j),
+// BS (J x P posterior sds), the acceptance rate.
+void LsmHier(real matrix DD, real scalar J, real scalar S, real scalar obvar, real scalar ta, real scalar tb, real scalar iters, real scalar burn, real scalar nprop, real scalar seed,
+	string scalar nmu, string scalar ntau, string scalar nbm, string scalar nbs, string scalar nacc)
+{
+	external __hier_mu, __hier_tau
+	real scalar P, it, j, k, q, cur, prop, lwc, lwp, base, acc, tot, prec, ns
+	real matrix B, MU, TAU, SB, SB2
+	real colvector idx
+	real rowvector mu, tau2, bc, bp
+
+	P = cols(DD)
+	rseed(seed)
+	idx = ceil(runiform(J, 1) * S)
+	mu = J(1, P, 0)
+	tau2 = J(1, P, 1)
+	B = J(J, P, 0)
+	MU = J(iters, P, .)
+	TAU = J(iters, P, .)
+	SB = J(J, P, 0)
+	SB2 = J(J, P, 0)
+	acc = 0
+	tot = 0
+	ns = 0
+	for (it = 1; it <= iters + burn; it++) {
+		for (j = 1; j <= J; j++) {
+			base = (j - 1) * S
+			cur = idx[j]
+			bc = DD[base + cur, .]
+			lwc = -0.5 * sum((bc :- mu) :^ 2 :/ tau2 :+ ln(tau2)) + 0.5 * sum(bc :^ 2) / obvar
+			for (q = 1; q <= nprop; q++) {
+				prop = ceil(runiform(1, 1) * S)
+				bp = DD[base + prop, .]
+				lwp = -0.5 * sum((bp :- mu) :^ 2 :/ tau2 :+ ln(tau2)) + 0.5 * sum(bp :^ 2) / obvar
+				tot++
+				if (ln(runiform(1, 1)) < lwp - lwc) {
+					cur = prop
+					bc = bp
+					lwc = lwp
+					acc++
+				}
+			}
+			idx[j] = cur
+			B[j, .] = bc
+		}
+		for (k = 1; k <= P; k++) {
+			prec = J / tau2[k] + 1 / obvar
+			mu[k] = sum(B[., k]) / tau2[k] / prec + rnormal(1, 1, 0, 1) / sqrt(prec)
+			tau2[k] = 1 / rgamma(1, 1, ta + J / 2, 1 / (tb + 0.5 * sum((B[., k] :- mu[k]) :^ 2)))
+		}
+		if (it > burn) {
+			MU[it - burn, .] = mu
+			TAU[it - burn, .] = tau2
+			SB = SB + B
+			SB2 = SB2 + B :^ 2
+			ns++
+		}
+	}
+	__hier_mu = MU
+	__hier_tau = sqrt(TAU)
+	st_matrix(nmu, lsm_sumtab(MU))
+	st_matrix(ntau, lsm_sumtab(sqrt(TAU)))
+	st_matrix(nbm, SB / ns)
+	st_matrix(nbs, sqrt(SB2 / ns - (SB / ns) :^ 2))
+	st_numscalar(nacc, acc / tot)
 }
 
 end

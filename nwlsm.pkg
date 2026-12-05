@@ -9,6 +9,8 @@ d Distribution-Date: 01dec2026
 f nwlsm.ado
 f nwlsm_version.ado
 f nwame.ado
+f nwlsmhier.ado
+f nwlsmhier.sthlp
 f nwame.sthlp
 f _nwlsm_libcheck.ado
 f nwlsm.sthlp
