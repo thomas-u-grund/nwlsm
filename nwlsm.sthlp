@@ -38,6 +38,10 @@
 {synopt :{opt dim(#)}}number of latent dimensions, 1 to 10; default {cmd:2}{p_end}
 {synopt :{opt edgecov(list)}}edge covariates: networks of the same actors, or Stata matrices with one row and column per actor; the diagonal is ignored, missing values off the diagonal are an error{p_end}
 {synopt :{opt absdiff(varlist)}}numeric node variables (one observation per actor, in the order of the actors) entered as the absolute difference |x_i - x_j|{p_end}
+{synopt :{opt nodecov(varlist)}}numeric node variables entered as the sum x_i + x_j (the ergm term {cmd:nodecov}){p_end}
+{synopt :{opt nodeocov(varlist)}}numeric node variables of the sender, x_i (directed networks){p_end}
+{synopt :{opt nodeicov(varlist)}}numeric node variables of the receiver, x_j (directed networks){p_end}
+{synopt :{opt nodem:atch(varlist)}}node variables (numeric or string) entered as 1 when x_i = x_j and 0 otherwise{p_end}
 {synopt :{opt sender}}random sender effect for every actor (directed networks){p_end}
 {synopt :{opt receiver}}random receiver effect for every actor (directed networks){p_end}
 {synopt :{opt soc:iality}}random sociality effect for every actor, added to both ends of a tie (undirected and directed networks){p_end}
@@ -78,6 +82,12 @@ replaced by the inner product z_i'z_j, which is added to the log odds. Actors th
 are more likely to be tied; ties are independent given the positions. For an undirected network every pair counts once. The posterior is sampled by Markov chain Monte
 Carlo in a compiled (C) plugin: a random-walk Metropolis-Hastings update of one position at a time, of one random effect at a time and of each coefficient in turn,
 and Gibbs updates of the variances of the positions and of the random effects.
+
+{pstd}
+Node variables enter the log odds through five options, each a block of one coefficient per variable, one observation per actor in the order of the actors: {opt absdiff()}, |x_i - x_j|;
+{opt nodecov()}, x_i + x_j (for a directed network too, as in the ergm term); {opt nodeocov()} and {opt nodeicov()}, x_i of the sender and x_j of the receiver; {opt nodematch()}, 1 when
+x_i = x_j. Coefficients are named {it:term}_{it:variable}, for example {cmd:nodematch_gender}. Missing values are an error. A node covariate that is also modelled by {opt sender}, {opt receiver} or {opt sociality}
+is only weakly identified.
 
 
 {title:Latent space model for social influence}
@@ -242,6 +252,7 @@ the R-squared of the posterior mean predictions with and without the influence t
 {pstd}Friendship among the 71 lawyers of the Lazega law firm (data set shipped with nwcommands):{p_end}
 {phang2}{cmd:. nwwebuse lazega, nwclear}{p_end}
 {phang2}{cmd:. nwlsm lazega_fr, dim(2) absdiff(seniority) seed(12)}{p_end}
+{phang2}{cmd:. nwlsm lazega_fr, dim(2) nodecov(seniority) nodematch(gender) seed(12)}{p_end}
 {phang2}{cmd:. estat bic}{p_end}
 {phang2}{cmd:. nwlsmselect lazega_fr, clusters(0 2 3 4) absdiff(seniority) seed(12)}{p_end}
 {phang2}{cmd:. nwlsm lazega_fr, dim(2) sender receiver seed(12)}{p_end}

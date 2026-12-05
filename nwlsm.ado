@@ -20,7 +20,7 @@ program nwlsm, eclass
 		_nwlsm_display
 		exit
 	}
-	syntax anything(name=netname) [, Dim(integer 2) EDGEcov(string) ABSdiff(string) NSample(integer 4000) BURNin(integer 10000) ///
+	syntax anything(name=netname) [, Dim(integer 2) EDGEcov(string) ABSdiff(string) NODECov(string) NODEOcov(string) NODEIcov(string) NODEMatch(string) NSample(integer 4000) BURNin(integer 10000) ///
 		INTerval(integer 10) SEED(string) PILOT(integer 4) PLEN(integer 500) RANDOMstart SAVEDraws(string) ///
 		SENDER RECEIVER SOCiality SENDERVar(real 1) SENDERDf(real 3) RECEIVERVar(real 1) RECEIVERDf(real 3) SOCIALITYVar(real 1) SOCIALITYDf(real 3) BILinear MKLStarts(integer -1) CHAins(integer 1) THReads(integer 0) CLUsters(integer 0) FAMily(string) TRIals(string) DISPVar(real 1) DISPDf(real 3) ///
 		INFluence(string) NEIghbors(integer 0) WEIght(string) OBVar(real 100) OSIGma(numlist min=2 max=2 >0)]
@@ -278,6 +278,58 @@ program nwlsm, eclass
 			}
 			mata: __nwlsm_X = __nwlsm_X \ lsm_node_covs("`__v'", `nodes')
 			local __names `__names' absdiff_`__v'
+		}
+	}
+	* node covariate main effects (latentnet / ergm terms nodecov, nodeocov, nodeicov, nodematch): the matrix of a node variable x is
+	* nodecov x_i + x_j, nodeocov x_i (sender), nodeicov x_j (receiver), nodematch 1 if x_i == x_j
+	foreach __nt in nodecov nodeocov nodeicov nodematch {
+		if `"``__nt''"' == "" continue
+		if inlist("`__nt'", "nodeocov", "nodeicov") & !`__dir' {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "{p 0 0 2}`__nt'() needs a directed network; use nodecov() for the undirected network {bf:`netname'}.{p_end}"
+			error 198
+		}
+		capture unab __ntv : ``__nt''
+		if _rc {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "`__nt'(): not a list of variables in the current dataset"
+			error 111
+		}
+		if "`__nt'" != "nodematch" {
+			capture confirm numeric variable `__ntv'
+			if _rc {
+				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+				di as error "`__nt'(): the variables must be numeric"
+				error 109
+			}
+		}
+		if _N != `nodes' {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "{p 0 0 2}`__nt'() needs one observation per actor in the current dataset, in the order of the actors of {bf:`netname'} (the dataset has `=_N' observations, the network `nodes' actors).{p_end}"
+			error 198
+		}
+		_nwrowalign `netname'
+		foreach __v of local __ntv {
+			capture confirm string variable `__v'
+			local __isstr = !_rc
+			if `__isstr' mata: st_local("__hm", strofreal(any(st_sdata(., "`__v'") :== "")))
+			else mata: st_local("__hm", strofreal(hasmissing(st_data(., "`__v'"))))
+			if `__hm' {
+				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+				di as error "`__nt'(): variable {bf:`__v'} has missing values"
+				error 416
+			}
+			if `__isstr' mata: __nwlsm_xv = st_sdata(., "`__v'")
+			else mata: __nwlsm_xv = st_data(., "`__v'")
+			if "`__nt'" == "nodecov" mata: __nwlsm_X = __nwlsm_X \ (__nwlsm_xv * J(1, `nodes', 1) + J(`nodes', 1, 1) * __nwlsm_xv')
+			if "`__nt'" == "nodeocov" mata: __nwlsm_X = __nwlsm_X \ (__nwlsm_xv * J(1, `nodes', 1))
+			if "`__nt'" == "nodeicov" mata: __nwlsm_X = __nwlsm_X \ (J(`nodes', 1, 1) * __nwlsm_xv')
+			if "`__nt'" == "nodematch" {
+				if `__isstr' mata: __nwlsm_X = __nwlsm_X \ lsm_match_str(__nwlsm_xv)
+				else mata: __nwlsm_X = __nwlsm_X \ (__nwlsm_xv * J(1, `nodes', 1) :== J(`nodes', 1, 1) * __nwlsm_xv')
+			}
+			capture mata: mata drop __nwlsm_xv
+			local __names `__names' `__nt'_`__v'
 		}
 	}
 	* the diagonal of a one-mode matrix is not a dyad: a missing diagonal (as in a network matrix) is set to 0, missing off-diagonal values stay an error

@@ -7,7 +7,7 @@ OK ok1, label("OK")
 CANCEL can1, label("Cancel")
 SUBMIT sub1, label("Submit")
 RESET res1
-POSITION 10 10 600 890
+POSITION 10 10 600 918
 
 SCRIPT PREINIT
 BEGIN
@@ -36,65 +36,67 @@ BEGIN
   EDIT ed_edge 290 140 290 ., nomem
   TEXT tx_abs 20 164 260 ., label("Absolute difference of node variables:")
   VARLIST vl_abs 290 164 290 ., nomem
-  GROUPBOX gb_fam 10 194 580 90, label("Tie values (valued networks)")
-  TEXT tx_fam 20 214 260 ., label("Family:")
-  COMBOBOX cb_fam 290 214 200 ., dropdownlist contents(l_fam) values(l_fam_v) onselchange(program fam_apply) nomem
-  TEXT tx_tr 20 240 260 ., label("Trials (binomial): number, network or matrix:")
-  EDIT ed_tr 290 240 290 ., nomem
-  TEXT tx_dv 20 262 260 ., label("Dispersion prior scale, df (normal):")
-  EDIT ed_dv 290 262 70 ., nomem
-  EDIT ed_dd 370 262 70 ., nomem
-  GROUPBOX gb_pri 10 290 580 108, label("Priors of the random effects (blank = default: scale 1, 3 degrees of freedom)")
-  TEXT tx_sv 20 310 120 ., label("sender scale, df:")
-  EDIT ed_sv 150 310 50 ., nomem
-  EDIT ed_sd 205 310 50 ., nomem
-  TEXT tx_rv 280 310 130 ., label("receiver scale, df:")
-  EDIT ed_rv 415 310 50 ., nomem
-  EDIT ed_rd 470 310 50 ., nomem
-  TEXT tx_ov 20 338 120 ., label("sociality scale, df:")
-  EDIT ed_ov 150 338 50 ., nomem
-  EDIT ed_od 205 338 50 ., nomem
-  TEXT tx_prn 20 366 560 ., label("Sender and receiver effects need a directed network; sociality works for both.")
-  GROUPBOX gb_mc 10 404 580 186, label("Sampler")
-  TEXT tx_ns 20 424 190 ., label("Draws kept (total):")
-  SPINNER sp_ns 210 424 90 ., default(4000) min(10) max(10000000) nomem
-  TEXT tx_bu 320 424 130 ., label("Burn-in sweeps:")
-  SPINNER sp_bu 450 424 110 ., default(10000) min(0) max(100000000) nomem
-  TEXT tx_int 20 450 190 ., label("Sweeps between draws:")
-  SPINNER sp_int 210 450 90 ., default(10) min(1) max(100000) nomem
-  TEXT tx_pil 320 450 130 ., label("Tuning runs:")
-  SPINNER sp_pil 450 450 110 ., default(4) min(0) max(1000) nomem
-  TEXT tx_plen 20 476 190 ., label("Sweeps per tuning run:")
-  SPINNER sp_plen 210 476 90 ., default(500) min(10) max(1000000) nomem
-  TEXT tx_mkl 320 476 130 ., label("MKL starts:")
-  SPINNER sp_mkl 450 476 110 ., default(1) min(1) max(1000) nomem
-  TEXT tx_ch 20 502 190 ., label("Chains (pooled):")
-  SPINNER sp_ch 210 502 90 ., default(1) min(1) max(64) nomem
-  TEXT tx_thr 320 502 130 ., label("Threads (0 = auto):")
-  SPINNER sp_thr 450 502 110 ., default(0) min(0) max(256) nomem
-  TEXT tx_seed 20 528 190 ., label("Random-number seed (blank = none):")
-  EDIT ed_seed 210 528 90 ., nomem
-  CHECKBOX cx_rs 320 528 250 ., label("random start positions")
-  TEXT tx_ch2 20 554 560 ., label("Several chains run in parallel threads; the draws are divided between the chains.")
-  GROUPBOX gb_out 10 596 580 84, label("Save")
-  TEXT tx_sd 20 618 190 ., label("Draws to a data set (.dta):")
+  TEXT tx_node 20 190 260 ., label("Node effects, e.g. nodecov(x) nodematch(g):")
+  EDIT ed_node 290 190 290 ., nomem
+  GROUPBOX gb_fam 10 222 580 90, label("Tie values (valued networks)")
+  TEXT tx_fam 20 242 260 ., label("Family:")
+  COMBOBOX cb_fam 290 242 200 ., dropdownlist contents(l_fam) values(l_fam_v) onselchange(program fam_apply) nomem
+  TEXT tx_tr 20 268 260 ., label("Trials (binomial): number, network or matrix:")
+  EDIT ed_tr 290 268 290 ., nomem
+  TEXT tx_dv 20 290 260 ., label("Dispersion prior scale, df (normal):")
+  EDIT ed_dv 290 290 70 ., nomem
+  EDIT ed_dd 370 290 70 ., nomem
+  GROUPBOX gb_pri 10 318 580 108, label("Priors of the random effects (blank = default: scale 1, 3 degrees of freedom)")
+  TEXT tx_sv 20 338 120 ., label("sender scale, df:")
+  EDIT ed_sv 150 338 50 ., nomem
+  EDIT ed_sd 205 338 50 ., nomem
+  TEXT tx_rv 280 338 130 ., label("receiver scale, df:")
+  EDIT ed_rv 415 338 50 ., nomem
+  EDIT ed_rd 470 338 50 ., nomem
+  TEXT tx_ov 20 366 120 ., label("sociality scale, df:")
+  EDIT ed_ov 150 366 50 ., nomem
+  EDIT ed_od 205 366 50 ., nomem
+  TEXT tx_prn 20 394 560 ., label("Sender and receiver effects need a directed network; sociality works for both.")
+  GROUPBOX gb_mc 10 432 580 186, label("Sampler")
+  TEXT tx_ns 20 452 190 ., label("Draws kept (total):")
+  SPINNER sp_ns 210 452 90 ., default(4000) min(10) max(10000000) nomem
+  TEXT tx_bu 320 452 130 ., label("Burn-in sweeps:")
+  SPINNER sp_bu 450 452 110 ., default(10000) min(0) max(100000000) nomem
+  TEXT tx_int 20 478 190 ., label("Sweeps between draws:")
+  SPINNER sp_int 210 478 90 ., default(10) min(1) max(100000) nomem
+  TEXT tx_pil 320 478 130 ., label("Tuning runs:")
+  SPINNER sp_pil 450 478 110 ., default(4) min(0) max(1000) nomem
+  TEXT tx_plen 20 504 190 ., label("Sweeps per tuning run:")
+  SPINNER sp_plen 210 504 90 ., default(500) min(10) max(1000000) nomem
+  TEXT tx_mkl 320 504 130 ., label("MKL starts:")
+  SPINNER sp_mkl 450 504 110 ., default(1) min(1) max(1000) nomem
+  TEXT tx_ch 20 530 190 ., label("Chains (pooled):")
+  SPINNER sp_ch 210 530 90 ., default(1) min(1) max(64) nomem
+  TEXT tx_thr 320 530 130 ., label("Threads (0 = auto):")
+  SPINNER sp_thr 450 530 110 ., default(0) min(0) max(256) nomem
+  TEXT tx_seed 20 556 190 ., label("Random-number seed (blank = none):")
+  EDIT ed_seed 210 556 90 ., nomem
+  CHECKBOX cx_rs 320 556 250 ., label("random start positions")
+  TEXT tx_ch2 20 582 560 ., label("Several chains run in parallel threads; the draws are divided between the chains.")
+  GROUPBOX gb_out 10 624 580 84, label("Save")
+  TEXT tx_sd 20 646 190 ., label("Draws to a data set (.dta):")
   FILE fi_sd 210 618 360 ., save label("Browse...") filter("Stata data (*.dta)|*.dta|All (*.*)|*.*") nomem
-  GROUPBOX gb_inf 10 686 580 106, label("Social influence on an outcome (optional; Sweet and Adhikari 2020)")
-  TEXT tx_inf 20 706 260 ., label("Outcome, lagged outcome, other regressors:")
-  VARLIST vl_inf 290 706 290 ., nomem
-  TEXT tx_nb 20 732 190 ., label("Nearest actors (0 = all):")
-  SPINNER sp_nb 210 732 70 ., default(0) min(0) max(100000) nomem
-  TEXT tx_wt 300 732 70 ., label("Weights:")
-  COMBOBOX cb_wt 370 732 210 ., dropdownlist contents(l_wt) values(l_wt_v) nomem
-  TEXT tx_ob 20 758 190 ., label("Prior variance of coefficients:")
-  EDIT ed_ob 210 758 70 ., nomem
-  TEXT tx_os 300 758 120 ., label("Error variance prior a, b:")
-  EDIT ed_oa 425 758 70 ., nomem
-  EDIT ed_oq 505 758 70 ., nomem
-  GROUPBOX gb_post 10 798 580 54, label("After the fit")
-  BUTTON bt_est 20 818 180 ., label("Postestimation (estat)...") onpush(script openestat)
-  BUTTON bt_plot 210 818 180 ., label("Plot of the positions...") onpush(script openplot)
-  BUTTON bt_sel 400 818 180 ., label("Number of clusters (BIC)...") onpush(script openselect)
+  GROUPBOX gb_inf 10 714 580 106, label("Social influence on an outcome (optional; Sweet and Adhikari 2020)")
+  TEXT tx_inf 20 734 260 ., label("Outcome, lagged outcome, other regressors:")
+  VARLIST vl_inf 290 734 290 ., nomem
+  TEXT tx_nb 20 760 190 ., label("Nearest actors (0 = all):")
+  SPINNER sp_nb 210 760 70 ., default(0) min(0) max(100000) nomem
+  TEXT tx_wt 300 760 70 ., label("Weights:")
+  COMBOBOX cb_wt 370 760 210 ., dropdownlist contents(l_wt) values(l_wt_v) nomem
+  TEXT tx_ob 20 786 190 ., label("Prior variance of coefficients:")
+  EDIT ed_ob 210 786 70 ., nomem
+  TEXT tx_os 300 786 120 ., label("Error variance prior a, b:")
+  EDIT ed_oa 425 786 70 ., nomem
+  EDIT ed_oq 505 786 70 ., nomem
+  GROUPBOX gb_post 10 826 580 54, label("After the fit")
+  BUTTON bt_est 20 846 180 ., label("Postestimation (estat)...") onpush(script openestat)
+  BUTTON bt_plot 210 846 180 ., label("Plot of the positions...") onpush(script openplot)
+  BUTTON bt_sel 400 846 180 ., label("Number of clusters (BIC)...") onpush(script openselect)
 END
 
 LIST l_fam
@@ -258,6 +260,9 @@ BEGIN
 	}
 	if main.vl_abs.isneq("") {
 		put " absdiff(" main.vl_abs ")"
+	}
+	if main.ed_node.isneq("") {
+		put " " main.ed_node
 	}
 	if main.cx_send {
 		put " sender"

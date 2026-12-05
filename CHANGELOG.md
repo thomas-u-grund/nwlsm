@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Node covariate effects:** `nodecov()` (x_i + x_j), `nodeocov()` (sender), `nodeicov()` (receiver) and `nodematch()` (1 when x_i = x_j; numeric or string
+  variables), the ergm terms of the same names. Dialog field "Node effects". Tests `test_nwlsm_nodecov` (equals the matching `edgecov()` fit exactly; errors) and
+  `test_nwlsm_nodecov_latentnet` (posterior means within 0.5 posterior sd of latentnet; reference `dev/ref_latentnet_nodecov.R`).
+
 ## [1.0.8] - 2026-12-01
 
 A bug fix in `nwlsmplot` and the help files. No result changes.

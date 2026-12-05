@@ -38,6 +38,7 @@ capture mata: mata drop lsm_procR()
 capture mata: mata drop lsm_procrustes()
 capture mata: mata drop lsm_ymat()
 capture mata: mata drop lsm_node_covs()
+capture mata: mata drop lsm_match_str()
 capture mata: mata drop LsmFit()
 capture mata: mata drop LsmCheck()
 capture mata: mata drop LsmSample()
@@ -547,6 +548,20 @@ real matrix lsm_node_covs(string scalar var, real scalar n)
 
 	v = st_data(., var)
 	return(abs(v * J(1, n, 1) - J(n, 1, 1) * v'))
+}
+
+// 1 where two actors have the same string value (nodematch on a string variable)
+real matrix lsm_match_str(string colvector v)
+{
+	real scalar i, j, n
+	real matrix M
+
+	n = rows(v)
+	M = J(n, n, 0)
+	for (i = 1; i <= n; i++) {
+		for (j = 1; j <= n; j++) M[i, j] = (v[i] == v[j])
+	}
+	return(M)
 }
 
 // effective sample size of a series (Geyer's initial monotone positive sequence)
