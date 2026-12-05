@@ -59,6 +59,8 @@ capture mata: mata drop LsmPlotStore()
 capture mata: mata drop LsmPlotDraws()
 capture mata: mata drop LsmPlotDrawStore()
 capture mata: mata drop LsmBic()
+capture mata: mata drop LsmWaic()
+capture mata: mata drop lsm_impute()
 capture mata: mata drop LsmBicFit()
 capture mata: mata drop LsmBicG()
 capture mata: mata drop LsmCvSetup()
@@ -1896,6 +1898,97 @@ real rowvector LsmBicFit(real matrix E, real scalar G, real scalar eff)
 		eff = (dir ? sum(A) : sum(lowertriangle(A, 0)))
 	}
 	return((LsmBicG(y, dir, __nwlsm_gX, __nwlsm_MZ, E, __nwlsm_gm[3..5], G, eff, fam, __nwlsm_gm[6], __nwlsm_gT), eff))
+}
+
+// WAIC and DIC of the last fit from the stored draws (nsim draws, evenly spaced). Returns (lppd, p_waic, waic, dic, p_dic, number of dyads, draws used).
+// WAIC = -2 (lppd - p_waic) with the log pointwise predictive density of the observed dyads (undirected: each tie once) and the posterior variance of the log likelihood
+// as penalty (Gelman, Hwang and Vehtari 2014). DIC = mean deviance + p_dic, p_dic = var(deviance) / 2 (Gelman et al. 2004), which does not need posterior mean positions.
+real rowvector LsmWaic(real scalar nsim)
+{
+	external __nwlsm_beta, __nwlsm_Z, __nwlsm_E, __nwlsm_disp, __nwlsm_gY, __nwlsm_gX, __nwlsm_gT, __nwlsm_gm
+	real matrix y, X, tr, LL, off
+	real colvector idx, tot, ll1, mx, lse
+	real scalar n, nc, d, dir, fam, S, s, i, j, m, k, bil, eta, sg, dist, T, y0, dd, ns
+	real rowvector act, bt, z, zj, rowoff
+
+	y = __nwlsm_gY
+	X = __nwlsm_gX
+	tr = __nwlsm_gT
+	n = rows(y)
+	nc = rows(X) / n
+	d = __nwlsm_gm[2]
+	dir = __nwlsm_gm[1]
+	act = __nwlsm_gm[3..5]
+	bil = __nwlsm_gm[6]
+	fam = __nwlsm_gm[7]
+	S = rows(__nwlsm_beta)
+	ns = (nsim > S | nsim < 2 ? S : nsim)
+	idx = round(1 :+ (0..(ns - 1))' * (S - 1) / (ns - 1))
+	// observed dyads
+	m = 0
+	for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
+		if (i == j | (!dir & j < i) | y[i, j] >= .) continue
+		m++
+	}
+	LL = J(ns, m, .)
+	for (s = 1; s <= ns; s++) {
+		bt = __nwlsm_beta[idx[s], .]
+		k = 0
+		for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
+			if (i == j | (!dir & j < i) | y[i, j] >= .) continue
+			k++
+			z = __nwlsm_Z[idx[s], ((i - 1) * d + 1)..(i * d)]
+			zj = __nwlsm_Z[idx[s], ((j - 1) * d + 1)..(j * d)]
+			eta = bt[1] + (nc > 0 ? sum(bt[2..(nc + 1)] :* X[i :+ n * (0..(nc - 1)), j]') : 0)
+			eta = eta + (bil ? sum(z :* zj) : -sqrt(sum((z - zj) :^ 2)))
+			if (act[1]) eta = eta + __nwlsm_E[idx[s], i]
+			if (act[2]) eta = eta + __nwlsm_E[idx[s], n + j]
+			if (act[3]) eta = eta + __nwlsm_E[idx[s], 2 * n + i] + __nwlsm_E[idx[s], 2 * n + j]
+			y0 = y[i, j]
+			if (fam == 0) LL[s, k] = (y0 == 1 ? eta : 0) - (eta > 0 ? eta + log1p(exp(-eta)) : log1p(exp(eta)))
+			else if (fam == 1) LL[s, k] = y0 * eta - exp(eta) - lngamma(y0 + 1)
+			else if (fam == 2) {
+				T = tr[i, j]
+				LL[s, k] = y0 * eta - T * (eta > 0 ? eta + log1p(exp(-eta)) : log1p(exp(eta))) + lngamma(T + 1) - lngamma(y0 + 1) - lngamma(T - y0 + 1)
+			}
+			else {
+				dd = __nwlsm_disp[idx[s]]
+				LL[s, k] = -0.5 * (y0 - eta) ^ 2 / dd - 0.5 * ln(dd) - 0.5 * ln(2 * pi())
+			}
+		}
+	}
+	mx = colmax(LL)'
+	lse = J(m, 1, .)
+	for (k = 1; k <= m; k++) lse[k] = mx[k] + ln(mean(exp(LL[., k] :- mx[k]))) 
+	tot = rowsum(LL)
+	real scalar lppd, pw, dbar, pd
+	lppd = sum(lse)
+	pw = 0
+	for (k = 1; k <= m; k++) pw = pw + variance(LL[., k])
+	dbar = -2 * mean(tot)
+	pd = 2 * variance(tot)
+	return((lppd, pw, -2 * (lppd - pw), dbar + pd, pd, m, ns))
+}
+
+// fills the missing off-diagonal cells of the Stata matrix yname with the cells of pname (or, with draw, Bernoulli draws with these probabilities); returns the number of dyads filled (undirected: each once)
+real scalar lsm_impute(string scalar yname, string scalar pname, real scalar dir, real scalar draw)
+{
+	real matrix Y, P
+	real scalar n, i, j, c, v
+
+	Y = st_matrix(yname)
+	P = st_matrix(pname)
+	n = rows(Y)
+	c = 0
+	for (i = 1; i <= n; i++) for (j = (dir ? 1 : i + 1); j <= n; j++) {
+		if (i == j | Y[i, j] < .) continue
+		v = (draw ? (runiform(1, 1) < P[i, j]) : P[i, j])
+		Y[i, j] = v
+		if (!dir) Y[j, i] = v
+		c++
+	}
+	st_matrix(yname, Y)
+	return(c)
 }
 
 end

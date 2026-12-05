@@ -225,6 +225,12 @@ Deviation from latentnet: its {cmd:simulate()} draws an undirected network by dr
 {cmd:estat gof} draws one value for every pair. For directed networks the simulation agrees with latentnet's.
 
 {phang}
+{cmd:estat waic} [{cmd:, nsim(}{it:#}{cmd:)}] (also {cmd:estat dic}) gives the WAIC of Gelman, Hwang and Vehtari (2014) and the DIC from the posterior draws ({opt nsim()} draws, default 200, evenly spaced; all families, not after {cmd:influence()}). The log pointwise predictive density {cmd:lppd} and the effective number of parameters {cmd:p_waic} (the posterior variance of the log likelihood of each observed dyad, summed) give WAIC = -2 (lppd - p_waic). The DIC is the mean deviance plus {cmd:p_dic}, the variance of the deviance over the draws divided by two (Gelman et al. 2004); it needs no posterior mean positions, which are not defined for latent positions. Smaller is better; both compare models fitted to the same network. latentnet has no counterpart.
+
+{phang}
+{cmd:estat impute, generate(}{it:name}{cmd:)} [{cmd:replace draw seed(}{it:#}{cmd:)}] stores the observed network with the dyads that were not observed (Stata missing values) filled in by the posterior mean expected value, which for a binary network is the posterior probability of a tie; with {opt draw} (bernoulli family only) a tie is drawn with that probability. The returned {cmd:r(N_imputed)} is the number of dyads filled in (undirected: each pair once).
+
+{phang}
 {cmd:estat bic} [{cmd:, effobs(}{it:ties}|{it:dyads}|{it:actors}{cmd:) nolist}] is the BIC of latentnet's {cmd:bic.ergmm()} for binary and valued networks and for the bilinear model (not for the influence model), computed at the minimum Kullback-Leibler positions and effects.
 It has a part for the ties given the positions, -2 times the log likelihood at the coefficients that maximise it for those positions and effects, plus the number of coefficients times the log of the effective number of observations ({opt effobs()}: the number of ties, the default, the number of dyads or the number of actors);
 a part for the positions, the normal log likelihood of the positions with the variance estimated from them (without clusters), or the log likelihood of a mixture of {cmd:clusters()} spherical normal distributions with a free variance in each cluster, fitted to the positions by the EM algorithm, with the penalty of latentnet; and a part for each random effect.

@@ -44,6 +44,14 @@ program nwlsm_estat, rclass
 		_nwlsm_bic `rest'
 		return add
 	}
+	else if "`subcmd'" == "waic" | "`subcmd'" == "dic" {
+		_nwlsm_waic `rest'
+		return add
+	}
+	else if "`subcmd'" == "impute" {
+		_nwlsm_impute `rest'
+		return add
+	}
 	else {
 		di as err "estat `subcmd' not allowed after nwlsm"
 		exit 321
@@ -949,4 +957,82 @@ program _nwlsm_bic, rclass
 	return scalar effobs = `R'[1, 10]
 	return scalar clusters_used = `R'[1, 9]
 	return matrix components = `R'
+end
+
+* estat waic (also estat dic): WAIC and DIC from the posterior draws
+capture program drop _nwlsm_waic
+program _nwlsm_waic, rclass
+	version 14
+	syntax [, NSim(integer 200)]
+	if "`e(influence)'" == "yes" {
+		di as error "estat waic is not available after influence()."
+		exit 198
+	}
+	tempname R
+	mata: st_matrix("`R'", LsmWaic(`nsim'))
+	di
+	di as text "Information criteria of the latent space model (from " as result `=`R'[1, 7]' as text " posterior draws, " as result `=`R'[1, 6]' as text " observed dyads)"
+	di as text "{hline 54}"
+	di as text "  lppd (log pointwise predictive density)" _col(46) as result %9.3f `R'[1, 1]
+	di as text "  p_waic (effective parameters)" _col(46) as result %9.3f `R'[1, 2]
+	di as text "  WAIC" _col(46) as result %9.3f `R'[1, 3]
+	di as text "  p_dic (var of deviance / 2)" _col(46) as result %9.3f `R'[1, 5]
+	di as text "  DIC" _col(46) as result %9.3f `R'[1, 4]
+	di as text "{hline 54}"
+	di as text "Smaller is better. WAIC of Gelman, Hwang and Vehtari (2014); DIC with p_dic = var(deviance)/2 (Gelman et al. 2004)."
+	return scalar lppd = `R'[1, 1]
+	return scalar p_waic = `R'[1, 2]
+	return scalar waic = `R'[1, 3]
+	return scalar dic = `R'[1, 4]
+	return scalar p_dic = `R'[1, 5]
+	return scalar N_dyads = `R'[1, 6]
+	return scalar nsim = `R'[1, 7]
+end
+
+* estat impute: the observed network with the dyads that were not observed filled in by the posterior mean expected value (or, for a binary network, a draw with draw)
+capture program drop _nwlsm_impute
+program _nwlsm_impute, rclass
+	version 14
+	syntax , GENerate(string) [REPLACE DRaw SEED(integer -1)]
+	if "`e(twomode)'" == "yes" | "`e(influence)'" == "yes" {
+		di as error "estat impute is not available after a two-mode fit or after influence()."
+		exit 198
+	}
+	if "`draw'" != "" & "`e(family)'" != "bernoulli" {
+		di as error "draw is available for the bernoulli family only; without it the posterior mean value is imputed."
+		exit 198
+	}
+	capture _nwsyntax `generate', max(1)
+	local exists = (_rc == 0)
+	if `exists' & "`replace'" == "" {
+		di as error "{p 0 0 2}network {bf:`generate'} exists already; use another name or the replace option.{p_end}"
+		exit 110
+	}
+	tempname P Y
+	matrix `P' = e(P)
+	local n = rowsof(`P')
+	quietly nwtomata `e(network)', mat(__lsmimp)
+	mata: st_matrix("`Y'", __lsmimp)
+	capture mata: mata drop __lsmimp
+	if rowsof(`Y') != `n' {
+		di as error "the network `e(network)' no longer has the number of actors of the fit"
+		exit 198
+	}
+	if `seed' >= 0 set seed `seed'
+	tempname NM
+	mata: st_numscalar("`NM'", lsm_impute("`Y'", "`P'", ("`e(directed)'" == "directed"), ("`draw'" != "")))
+	local nm = `NM'
+	if `exists' nwdrop `generate'
+	preserve
+	clear
+	quietly set obs `n'
+	forvalues j = 1/`n' {
+		quietly gen double __lsmi`j' = .
+	}
+	mata: st_store(., ., st_matrix("`Y'"))
+	if "`e(directed)'" == "directed" nwset __lsmi*, name(`generate') directed valued
+	else nwset __lsmi*, name(`generate') undirected valued
+	restore
+	di as text "`nm' dyads that were not observed filled in" as text cond("`draw'" != "", " by draws from the posterior tie probabilities", " by the posterior mean expected values") as text "; network {bf:`generate'}."
+	return scalar N_imputed = `nm'
 end
