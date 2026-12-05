@@ -60,6 +60,8 @@ capture mata: mata drop LsmPlotDraws()
 capture mata: mata drop LsmPlotDrawStore()
 capture mata: mata drop LsmBic()
 capture mata: mata drop LsmWaic()
+capture mata: mata drop LsmMle()
+capture mata: mata drop lsm_mle_eval()
 capture mata: mata drop lsm_impute()
 capture mata: mata drop LsmBicFit()
 capture mata: mata drop LsmBicG()
@@ -1994,6 +1996,133 @@ real scalar lsm_impute(string scalar yname, string scalar pname, real scalar dir
 	}
 	st_matrix(yname, Y)
 	return(c)
+}
+
+// maximum likelihood fit of the latent space model without priors: the coefficients and the positions that maximise the log likelihood of the observed dyads
+// (BFGS from the classical scaling start; normal family: the dispersion is profiled out). Returns (beta, loglik, dispersion, iterations, converged); the positions
+// (centred) in Z, the fitted expected values (n x n) in P.
+void lsm_mle_eval(real scalar todo, real rowvector th, real matrix y0, real scalar dir, real matrix X, real scalar d, real scalar fam, real matrix T, real scalar bil, real scalar ll, real rowvector g, real matrix H)
+{
+	real scalar n, nc, K, k, i, j, m, s2
+	real matrix Z, Eta, Dm, R, W, M, S, G, Xk, Mu, y
+	real colvector b
+
+	y = y0
+	n = rows(y)
+	nc = rows(X) / n
+	K = nc + 1
+	b = th[1..K]'
+	Z = colshape(th[(K + 1)..(K + n * d)], d)
+	Eta = J(n, n, b[1])
+	for (k = 1; k <= nc; k++) Eta = Eta + b[k + 1] * X[((k - 1) * n + 1)..(k * n), .]
+	if (bil) {
+		Dm = J(n, n, 1)
+		Eta = Eta + Z * Z'
+	}
+	else {
+		Dm = sqrt(rowsum(Z :^ 2) * J(1, n, 1) + J(n, 1, 1) * rowsum(Z :^ 2)' - 2 * Z * Z')
+		Eta = Eta - Dm
+	}
+	M = (y :< .) :* (J(n, n, 1) - I(n))
+	if (!dir) M = M :* (uppertriangle(J(n, n, 1), 0) - I(n))
+	m = sum(M)
+	y = editmissing(y, 0)
+	if (fam == 0) {
+		Mu = 1 :/ (1 :+ exp(-Eta))
+		R = M :* (y - Mu)
+		ll = sum(M :* (y :* Eta - (Eta :* (Eta :> 0) + ln(1 :+ exp(-abs(Eta))))))
+	}
+	else if (fam == 1) {
+		Mu = exp(Eta)
+		R = M :* (y - Mu)
+		ll = sum(M :* (y :* Eta - Mu - lngamma(y :+ 1)))
+	}
+	else if (fam == 2) {
+		Mu = T :/ (1 :+ exp(-Eta))
+		R = M :* (y - Mu)
+		ll = sum(M :* (y :* Eta - T :* (Eta :* (Eta :> 0) + ln(1 :+ exp(-abs(Eta)))) + lngamma(T :+ 1) - lngamma(y :+ 1) - lngamma(T - y :+ 1)))
+	}
+	else {
+		Mu = Eta
+		s2 = sum(M :* (y - Eta) :^ 2) / m
+		R = M :* (y - Eta) / s2
+		ll = -0.5 * m * (ln(2 * pi() * s2) + 1)
+	}
+	if (ll >= . | abs(ll) > 1e300 | hasmissing(R) | max(abs(R)) > 1e300) {
+		ll = .
+		return
+	}
+	if (todo >= 1) {
+		g = J(1, K + n * d, 0)
+		g[1] = sum(R)
+		for (k = 1; k <= nc; k++) g[k + 1] = sum(R :* X[((k - 1) * n + 1)..(k * n), .])
+		S = R + R'
+		if (bil) G = S * Z
+		else {
+			W = S :/ (Dm + I(n))
+			W = W - diag(diagonal(W))
+			G = -(rowsum(W) * J(1, d, 1) :* Z - W * Z)
+		}
+		g[(K + 1)..(K + n * d)] = vec(G')'
+	}
+}
+
+void LsmMle(real matrix y, real scalar dir, real matrix X, real scalar d, real scalar random, real scalar seed, real scalar fam, real matrix T, real scalar bil)
+{
+	external __nwlsm_mle, __nwlsm_mleZ, __nwlsm_mleP
+	transmorphic S
+	real matrix Z0, tr, Eta, Z
+	real rowvector b0, th, thf
+	real scalar n, nc, K, disp0, k, m, s2, ok, ll, rc
+	real matrix M
+	real rowvector gg
+
+	n = rows(y)
+	nc = rows(X) / n
+	K = nc + 1
+	tr = T
+	disp0 = 1
+	if (fam == 0) lsm_start(y, dir, X, d, random, seed, Z0, b0, bil)
+	else lsm_vstart(y, dir, X, d, random, seed, Z0, b0, bil, fam, tr, disp0)
+	th = b0, vec(Z0')'
+	S = optimize_init()
+	optimize_init_evaluator(S, &lsm_mle_eval())
+	optimize_init_evaluatortype(S, "d1")
+	optimize_init_technique(S, "bfgs")
+	optimize_init_which(S, "max")
+	optimize_init_params(S, th)
+	optimize_init_argument(S, 1, y)
+	optimize_init_argument(S, 2, dir)
+	optimize_init_argument(S, 3, X)
+	optimize_init_argument(S, 4, d)
+	optimize_init_argument(S, 5, fam)
+	optimize_init_argument(S, 6, tr)
+	optimize_init_argument(S, 7, bil)
+	optimize_init_conv_maxiter(S, 2000)
+	optimize_init_tracelevel(S, "none")
+	optimize_init_conv_warning(S, "off")
+	rc = _optimize(S)
+	thf = optimize_result_params(S)
+	ll = optimize_result_value(S)
+	// a line search that cannot improve any more (error 430) at a point with a vanishing gradient is the optimum to the precision of the arithmetic
+	gg = optimize_result_gradient(S)
+	ok = (rc == 0 & optimize_result_converged(S)) | (max(abs(gg)) < 1e-4 * max((1, abs(ll))))
+	Z = colshape(thf[(K + 1)..(K + n * d)], d)
+	Z = Z :- mean(Z)
+	Eta = J(n, n, thf[1])
+	for (k = 1; k <= nc; k++) Eta = Eta + thf[k + 1] * X[((k - 1) * n + 1)..(k * n), .]
+	if (bil) Eta = Eta + Z * Z'
+	else Eta = Eta - sqrt(rowsum(Z :^ 2) * J(1, n, 1) + J(n, 1, 1) * rowsum(Z :^ 2)' - 2 * Z * Z' + 1e-300 * (J(n, n, 1)))
+	M = (y :< .) :* (J(n, n, 1) - I(n))
+	if (!dir) M = M :* (uppertriangle(J(n, n, 1), 0) - I(n))
+	m = sum(M)
+	s2 = (fam == 3 ? sum(M :* (editmissing(y, 0) - Eta) :^ 2) / m : 0)
+	__nwlsm_mle = (thf[1..K], ll, s2, optimize_result_iterations(S), ok)
+	__nwlsm_mleZ = Z
+	if (fam == 0) __nwlsm_mleP = 1 :/ (1 :+ exp(-Eta))
+	else if (fam == 1) __nwlsm_mleP = exp(Eta)
+	else if (fam == 2) __nwlsm_mleP = tr :/ (1 :+ exp(-Eta))
+	else __nwlsm_mleP = Eta
 }
 
 end

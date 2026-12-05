@@ -35,6 +35,7 @@ A two-mode network is fitted as latentnet fits a bipartite network: the actors o
 {synoptline}
 {synopt :{opt fam:ily(name)}}distribution of the tie values: {cmd:bernoulli} (default; binary ties), {cmd:poisson}, {cmd:binomial} or {cmd:normal} (alias {cmd:gaussian}){p_end}
 {synopt :{opt tri:als(spec)}}binomial family: the number of trials, as a number, a network or a Stata matrix{p_end}
+{synopt :{opt mle}}maximum likelihood fit of the coefficients and positions without priors and without a posterior sample (latentnet's {cmd:tofit = "mle"}); see below{p_end}
 {synopt :{opt betav:ar(#)}}prior variance of the intercept (default 9); for a covariate it is divided by the mean square of the covariate over the dyads, as in latentnet's {cmd:beta.var}{p_end}
 {synopt :{opt zvar(#)}, {opt zdf(#)}}scale and degrees of freedom of the scaled inverse chi-squared prior of the variance of the positions; defaults 0.125 n^(2/d) and sqrt(n) (latentnet's {cmd:Z.var} and {cmd:Z.var.df}){p_end}
 {synopt :{opt dispv:ar(#)}, {opt dispd:f(#)}}normal family: scale (default 1) and degrees of freedom (default 3) of the prior of the dispersion (the variance of the values){p_end}
@@ -146,6 +147,11 @@ The priors of the coefficients, the positions and the random effects are those o
 The minimum Kullback-Leibler fit uses the family's log likelihood of the posterior mean expected values; for the normal family that objective is scaled by the posterior mean of the dispersion. With a valued family {cmd:e(P)} is the matrix of the posterior mean expected values E(y_ij) (the tie probabilities for the binary model; m_ij times the probability for the binomial family).
 {cmd:estat gof} for a valued network works on the network of the dyads with a positive value (or above a {opt cutoff()} of your choice), and tabulates the distribution of the values.
 
+
+{title:Maximum likelihood fit}
+
+{pstd}
+{opt mle} maximises the log likelihood of the observed dyads over the coefficients and the positions (BFGS from the classical scaling start, or from a random start with {opt randomstart}; for the normal family the dispersion is profiled out) in all families and in the bilinear model. It has no priors and gives no standard errors, so {cmd:e(V)} is zero; the coefficients are not finite when the network can be separated perfectly by the positions. It is a fast alternative to the posterior for large networks and a check of the Bayesian fit, not a replacement: the likelihood has many local optima and the positions are identified up to rotation, reflection and translation only. {opt mle} cannot be combined with {opt sender}, {opt receiver}, {opt sociality}, {opt clusters()} or {opt influence()}. After it only {cmd:estat positions}, {cmd:estat predict} and {cmd:estat impute} are available; {cmd:e(ll)}, {cmd:e(converged)}, {cmd:e(iterations)}, {cmd:e(Z)} and {cmd:e(P)} are returned.
 
 {title:Model and priors}
 

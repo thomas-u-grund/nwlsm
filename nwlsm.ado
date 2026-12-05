@@ -23,7 +23,7 @@ program nwlsm, eclass
 	syntax anything(name=netname) [, Dim(integer 2) EDGEcov(string) ABSdiff(string) NODECov(string) NODEOcov(string) NODEIcov(string) NODEMatch(string) NSample(integer 4000) BURNin(integer 10000) ///
 		INTerval(integer 10) SEED(string) PILOT(integer 4) PLEN(integer 500) RANDOMstart SAVEDraws(string) ///
 		SENDER RECEIVER SOCiality SENDERVar(real 1) SENDERDf(real 3) RECEIVERVar(real 1) RECEIVERDf(real 3) SOCIALITYVar(real 1) SOCIALITYDf(real 3) BILinear MKLStarts(integer -1) CHAins(integer 1) THReads(integer 0) CLUsters(integer 0) FAMily(string) TRIals(string) DISPVar(real 1) DISPDf(real 3) ///
-		INFluence(string) NEIghbors(integer 0) WEIght(string) OBVar(real 100) OSIGma(numlist min=2 max=2 >0) BETAVar(real 9) ZVar(real -1) ZDf(real -1)]
+		INFluence(string) NEIghbors(integer 0) WEIght(string) OBVar(real 100) OSIGma(numlist min=2 max=2 >0) BETAVar(real 9) ZVar(real -1) ZDf(real -1) MLE]
 	if `dim' < 1 | `dim' > 10 {
 		di as error "dim() must be an integer between 1 and 10"
 		error 198
@@ -428,6 +428,69 @@ program nwlsm, eclass
 	mata: st_local("__degen", strofreal(lsm_degenerate(__nwlsm_y, `__dir', `__fam')))
 	if `"`seed'"' == "" local __seed = floor(runiform() * 2147483646) + 1
 	else local __seed = `seed'
+	if "`mle'" != "" {
+		if "`sender'`receiver'`sociality'" != "" | `clusters' > 0 | `__io' {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "{p 0 0 2}mle fits the coefficients and the positions without priors; sender, receiver, sociality, clusters() and influence() need the posterior and are not available with it.{p_end}"
+			error 198
+		}
+		tempname MB MV MP MZ
+		capture noisily mata: LsmMle(__nwlsm_y, `__dir', __nwlsm_X, `dim', `=("`randomstart'" != "")', `__seed', `__fam', __nwlsm_tr, `=("`bilinear'" != "")')
+		local __rc = _rc
+		mata: st_local("__ny", strofreal(sum((__nwlsm_y :< .) :* (J(`nodes', `nodes', 1) - I(`nodes')))))
+		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_pr
+		if `__rc' exit `__rc'
+		if !`__dir' local __ny = `__ny' / 2
+		local __K : word count `__names'
+		mata: st_matrix("`MB'", __nwlsm_mle[1..`__K'])
+		mata: st_numscalar("__lsm_ll", __nwlsm_mle[`__K' + 1])
+		mata: st_numscalar("__lsm_disp", __nwlsm_mle[`__K' + 2])
+		mata: st_numscalar("__lsm_it", __nwlsm_mle[`__K' + 3])
+		mata: st_numscalar("__lsm_ok", __nwlsm_mle[`__K' + 4])
+		mata: st_matrix("`MZ'", __nwlsm_mleZ)
+		mata: st_matrix("`MP'", __nwlsm_mleP)
+		capture mata: mata drop __nwlsm_mle __nwlsm_mleZ __nwlsm_mleP
+		matrix `MV' = J(`__K', `__K', 0)
+		matrix colnames `MB' = `__names'
+		matrix rownames `MV' = `__names'
+		matrix colnames `MV' = `__names'
+		local __ll = scalar(__lsm_ll)
+		local __dsp = scalar(__lsm_disp)
+		local __itn = scalar(__lsm_it)
+		local __cv = scalar(__lsm_ok)
+		scalar drop __lsm_ll __lsm_disp __lsm_it __lsm_ok
+		ereturn post `MB' `MV', obs(`__ny')
+		
+		ereturn matrix Z = `MZ'
+		ereturn matrix P = `MP'
+		ereturn local mle "yes"
+		ereturn local cmd "nwlsm"
+		ereturn local network "`netname'"
+		ereturn local directed = cond(`__dir', "directed", "undirected")
+		ereturn local family "`__famname'"
+		ereturn local latent = cond("`bilinear'" != "", "bilinear", "euclidean")
+		ereturn local covariates "`__names'"
+		ereturn local estat_cmd "nwlsm_estat"
+		ereturn local effects ""
+		ereturn local title "Latent space model (maximum likelihood; `=cond("`bilinear'" != "", "bilinear", "Euclidean distance")'; `__famname' family)"
+		ereturn scalar N_nodes = `nodes'
+		ereturn scalar dim = `dim'
+		ereturn scalar ll = `__ll'
+		ereturn scalar converged = `__cv'
+		ereturn scalar iterations = `__itn'
+		if `__fam' == 3 ereturn scalar sigma2 = `__dsp'
+		ereturn scalar clusters = 0
+		di
+		di as text "{hline 78}"
+		di as text e(title)
+		di as text "Network: " as result "`netname'" as text " (`nodes' actors, " as text e(directed) as text ")" _col(52) as text "Latent dimensions: " as result `dim'
+		di as text "Log likelihood: " as result %10.3f e(ll) as text "   iterations: " as result `__itn' as text "   converged: " as result cond(`__cv', "yes", "no")
+		di as text "{hline 78}"
+		matrix list e(b), noheader format(%9.4f)
+		di as text "{hline 78}"
+		di as text "{p 0 0 2}No standard errors: the maximum likelihood estimates have no posterior. Coefficients are conditional on the positions and are not finite for a network with perfect separation.{p_end}"
+		exit
+	}
 	tempname B V T D Z ACC PP MB ZM ME VT ES ER EO RH QM CM LM CLS WM PRM
 	if !`__io' mata: __nwlsm_in = J(0, 0, .)
 	if `betavar' <= 0 | (`zvar' != -1 & `zvar' <= 0) | (`zdf' != -1 & `zdf' <= 0) {

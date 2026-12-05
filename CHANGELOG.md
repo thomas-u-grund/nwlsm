@@ -4,6 +4,7 @@
 
 ### Added
 
+- **`nwlsm, mle`:** maximum likelihood fit of coefficients and positions without priors (latentnet's `tofit = "mle"`), all families and the bilinear model, analytic gradient. Test `test_nwlsm_mle` (log likelihood equals latentnet's: -200.403 vs -200.403 undirected, -494.211 vs -494.108 directed).
 - **Prior options `betavar()`, `zvar()`, `zdf()`:** prior variance of the intercept and covariate coefficients, and scale and degrees of freedom of the prior of the variance of the positions (latentnet's `beta.var`, `Z.var`, `Z.var.df`); the defaults reproduce the earlier fits exactly (test `test_nwlsm_prior`). A prior mean of the coefficients is not offered (fixed at 0).
 - **Two-mode latent space model:** `nwlsm` accepts a two-mode network (latentnet's bipartite case): both modes share one latent space, only the dyads between the modes are
   observations; edge covariates as two-mode networks or matrices, sociality, BIC and plots work; gof, ppcheck and cv are refused. Test `test_nwlsm_twomode` (intercept, mean log likelihood
