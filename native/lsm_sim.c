@@ -59,7 +59,7 @@
 #include <unistd.h>
 #endif
 
-#define LSM_PROTOCOL 6
+#define LSM_PROTOCOL 7
 #define HDR 20
 
 /* Threads (pthreads; _beginthreadex on Windows). Only the independent work items (chains, Kullback-Leibler blocks, MKL starts) use them. */
@@ -1158,16 +1158,77 @@ static double rbinom_(Rng *r, double tr, double p) { /* exact, by geometric jump
 	for (;;) { pos += floor(log(runif(r)) / lq) + 1.0; if (pos > tr) break; cnt += 1.0; }
 	return cnt;
 }
-typedef struct { int n, dir, mask, nc, M, ncut, nb, words, usenet; double thr; const double *cuts; int w[7]; } GofCfg;
+typedef struct { int n, dir, mask, nc, M, ncut, nb, words, usenet; double thr; const double *cuts; int w[8]; } GofCfg;
 static int gof_widths(const Model *g, int mask, int M, int ncut, int *w) {
 	int n = g->n, t = 0, k;
 	w[0] = (mask & 1) ? n : 0; w[1] = (mask & 2) ? n : 0; w[2] = (mask & 4) ? n - 1 : 0; w[3] = (mask & 8) ? n - 1 : 0; w[4] = (mask & 16) ? n : 0;
-	w[5] = (mask & 32) ? 1 + g->nc : 0; w[6] = (mask & 64) ? (g->fam == 3 ? ncut + 1 : M + 1) : 0;
-	for (k = 0; k < 7; k++) t += w[k];
+	w[5] = (mask & 32) ? 1 + g->nc : 0; w[6] = (mask & 64) ? (g->fam == 3 ? ncut + 1 : M + 1) : 0; w[7] = (mask & 128) ? 5 : 0;
+	for (k = 0; k < 8; k++) t += w[k];
 	return t;
 }
 static inline int popc(uint64_t x) { int c = 0; while (x) { x &= x - 1; c++; } return c; }
 static inline int ctz64(uint64_t x) { int b = 0; while (!(x & 1)) { x >>= 1; b++; } return b; }
+/* the summary statistics of amen::gofstats() of the values Y (n x n; the diagonal and the dyads that were not observed are missing): standard deviation of the row
+   means, of the column means, correlation of the values with the transposed values, cycle and transitive dependence; amen sets undefined numbers to 0 */
+static void gof_amen(const Model *g, const double *Y, double *o) {
+	int n = g->n, i, j, k; size_t N = (size_t)n * n; double *E, *rm, *cm, mu = 0.0, sd = 0.0, cnt = 0.0, nr, nc, mr, mc, sxx, syy, sxy, mx, my, cy, tr1, tr2, dd3;
+	char *ok = malloc(N); E = malloc(N * sizeof(double)); rm = calloc(n, sizeof(double)); cm = calloc(n, sizeof(double));
+	if (!ok || !E || !rm || !cm) { free(ok); free(E); free(rm); free(cm); return; }
+	for (i = 0; i < n; i++) for (j = 0; j < n; j++) ok[(size_t)i * n + j] = (char)(i != j && g->y[(size_t)i * n + j] >= 0);
+	for (i = 0; i < n; i++) for (j = 0; j < n; j++) if (ok[(size_t)i * n + j]) { mu += Y[(size_t)i * n + j]; cnt += 1.0; }
+	if (cnt > 0.0) mu /= cnt;
+	for (i = 0; i < n; i++) for (j = 0; j < n; j++) if (ok[(size_t)i * n + j]) { double r = Y[(size_t)i * n + j] - mu; sd += r * r; }
+	sd = cnt > 1.0 ? sqrt(sd / (cnt - 1.0)) : 0.0;
+	/* sd of row means and of column means (rows or columns without observed values are dropped, as sd(na.rm = TRUE)) */
+	{
+		double *cc = calloc(n, sizeof(double)), *rc = calloc(n, sizeof(double)); double sr = 0.0, sc = 0.0, vr = 0.0, vc = 0.0;
+		if (cc && rc) {
+			for (i = 0; i < n; i++) for (j = 0; j < n; j++) if (ok[(size_t)i * n + j]) { rm[i] += Y[(size_t)i * n + j]; rc[i] += 1.0; cm[j] += Y[(size_t)i * n + j]; cc[j] += 1.0; }
+			nr = nc = 0.0; for (i = 0; i < n; i++) { if (rc[i] > 0.0) { rm[i] /= rc[i]; sr += rm[i]; nr += 1.0; } if (cc[i] > 0.0) { cm[i] /= cc[i]; sc += cm[i]; nc += 1.0; } }
+			mr = nr > 0.0 ? sr / nr : 0.0; mc = nc > 0.0 ? sc / nc : 0.0;
+			for (i = 0; i < n; i++) { if (rc[i] > 0.0) vr += (rm[i] - mr) * (rm[i] - mr); if (cc[i] > 0.0) vc += (cm[i] - mc) * (cm[i] - mc); }
+			o[0] = nr > 1.0 ? sqrt(vr / (nr - 1.0)) : 0.0; o[1] = nc > 1.0 ? sqrt(vc / (nc - 1.0)) : 0.0;
+		}
+		free(cc); free(rc);
+	}
+	/* correlation of Y[i, j] with Y[j, i] over the pairs with both values observed */
+	mx = my = 0.0; cy = 0.0;
+	for (i = 0; i < n; i++) for (j = 0; j < n; j++) if (ok[(size_t)i * n + j] && ok[(size_t)j * n + i]) { mx += Y[(size_t)i * n + j]; my += Y[(size_t)j * n + i]; cy += 1.0; }
+	sxx = syy = sxy = 0.0;
+	if (cy > 0.0) {
+		mx /= cy; my /= cy;
+		for (i = 0; i < n; i++) for (j = 0; j < n; j++) if (ok[(size_t)i * n + j] && ok[(size_t)j * n + i]) {
+			double a = Y[(size_t)i * n + j] - mx, b = Y[(size_t)j * n + i] - my; sxx += a * a; syy += b * b; sxy += a * b;
+		}
+	}
+	o[2] = (cy > 0.0 && sxx > 0.0 && syy > 0.0) ? sxy / sqrt(sxx * syy) : 0.0;
+	/* cycle and transitive dependence: sums over i, j, k of E_ij E_jk E_ki and of E_ij E_kj E_ki, divided by the number of such triples with all values observed times sd^3 */
+	for (i = 0; i < n; i++) for (j = 0; j < n; j++) E[(size_t)i * n + j] = ok[(size_t)i * n + j] ? Y[(size_t)i * n + j] - mu : 0.0;
+	tr1 = tr2 = dd3 = 0.0;
+	for (i = 0; i < n; i++) for (j = 0; j < n; j++) {
+		double eij = E[(size_t)i * n + j]; if (!ok[(size_t)i * n + j]) continue;
+		for (k = 0; k < n; k++) {
+			if (!ok[(size_t)j * n + k] || !ok[(size_t)k * n + i]) continue;
+			tr1 += eij * E[(size_t)j * n + k] * E[(size_t)k * n + i];
+		}
+	}
+	for (i = 0; i < n; i++) for (j = 0; j < n; j++) {
+		double eij = E[(size_t)i * n + j]; if (!ok[(size_t)i * n + j]) continue;
+		for (k = 0; k < n; k++) {
+			if (!ok[(size_t)k * n + j] || !ok[(size_t)k * n + i]) continue;
+			tr2 += eij * E[(size_t)k * n + j] * E[(size_t)k * n + i];
+		}
+	}
+	/* the denominators of amen are the traces of D D D and of D D' D for the 0/1 matrix D of the observed values: the same triples */
+	for (i = 0; i < n; i++) for (j = 0; j < n; j++) { if (!ok[(size_t)i * n + j]) continue; for (k = 0; k < n; k++) if (ok[(size_t)j * n + k] && ok[(size_t)k * n + i]) dd3 += 1.0; }
+	o[3] = (dd3 > 0.0 && sd > 0.0) ? tr1 / (dd3 * sd * sd * sd) : 0.0;
+	{
+		double dd4 = 0.0;
+		for (i = 0; i < n; i++) for (j = 0; j < n; j++) { if (!ok[(size_t)i * n + j]) continue; for (k = 0; k < n; k++) if (ok[(size_t)k * n + j] && ok[(size_t)k * n + i]) dd4 += 1.0; }
+		o[4] = (dd4 > 0.0 && sd > 0.0) ? tr2 / (dd4 * sd * sd * sd) : 0.0;
+	}
+	free(ok); free(E); free(rm); free(cm);
+}
 /* statistics of the network with values Y (n x n, zero diagonal, symmetric if undirected) into row (zeroed by the caller) */
 static void gof_row(const Model *g, const GofCfg *c, const double *Y, double *row) {
 	int n = g->n, dir = g->dir, W = c->words, i, j, k; uint64_t *rb, *cb, *vis, *fr, *nx; double *o = row;
@@ -1177,7 +1238,7 @@ static void gof_row(const Model *g, const GofCfg *c, const double *Y, double *ro
 	{
 		double *od = o; int off = 0;
 		double *hdeg = od + off; off += c->w[0]; double *hodeg = od + off; off += c->w[1]; double *hesp = od + off; off += c->w[2]; double *hdsp = od + off; off += c->w[3];
-		double *hdist = od + off; off += c->w[4]; double *hmod = od + off; off += c->w[5]; double *hval = od + off;
+		double *hdist = od + off; off += c->w[4]; double *hmod = od + off; off += c->w[5]; double *hval = od + off; off += c->w[6]; double *hamen = od + off;
 		if (c->usenet && (c->mask & 3)) {
 			for (i = 0; i < n; i++) {
 				int dout = 0, din = 0; for (k = 0; k < W; k++) { dout += popc(rb[(size_t)i * W + k]); din += popc(cb[(size_t)i * W + k]); }
@@ -1232,6 +1293,7 @@ static void gof_row(const Model *g, const GofCfg *c, const double *Y, double *ro
 				hval[cell] += 1.0;
 			}
 		}
+		if (c->mask & 128) gof_amen(g, Y, hamen);
 	}
 	free(rb); free(cb); free(vis); free(fr); free(nx);
 }

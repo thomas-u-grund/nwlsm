@@ -4,6 +4,9 @@
 
 ### Added
 
+- **`estat gof, gof(amen)`:** the summary statistics of amen's `gofstats()` (sd of the row means, sd of the column means, dyad dependence, cycle dependence, transitive
+  dependence) for the observed and the simulated networks, in every family; computed in the plugin (**plugin protocol 7**: the Linux and Windows plugins must be rebuilt
+  by CI before a release). Test `test_nwlsm_gof_amen` (the observed values equal `amen::gofstats()` for six value matrices and for a network with unobserved dyads).
 - **`nwlsmselect, cv(#)`: k-fold cross-validation of held-out dyads** for every number of clusters (AUC, mean log loss and Brier score; for valued networks RMSE, correlation
   and MAE), stored in `r(cv)`; `cvseed()` sets the folds. Dialog field. Test `test_nwlsm_cv` (the AUC equals pROC's; folds reproducible).
 - **`estat bic` and `nwlsmselect` for valued networks (Poisson, binomial, normal) and for the bilinear model**, as latentnet's `bic.ergmm()` (conditional maximum

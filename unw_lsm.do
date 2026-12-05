@@ -108,7 +108,7 @@ real scalar LsmNativeAvailable()
 	return(fileexists(p))
 }
 
-real scalar LSM_PROTOCOL_NEEDED() return(6)
+real scalar LSM_PROTOCOL_NEEDED() return(7)
 
 class LsmNat {
 	real scalar isopen, L
@@ -1120,7 +1120,7 @@ real matrix lsm_gofsum(real rowvector obs, real matrix sim)
 
 // Goodness of fit: nsim networks simulated from posterior draws (evenly spaced over the stored draws), the statistics of the groups in mask
 // (bits: 1 degree or in-degree, 2 out-degree, 4 edgewise shared partners, 8 dyadwise shared partners, 16 geodesic distances, 32 model statistics,
-// 64 tie values) for the observed and the simulated networks. Fills the Stata matrices <nm>_<group> (cells x 5: observed, min, mean, max, MC p-value)
+// 64 tie values, 128 the summary statistics of amen) for the observed and the simulated networks. Fills the Stata matrices <nm>_<group> (cells x 5: observed, min, mean, max, MC p-value)
 // and <nm>_q_<group> (cells x 6: observed share, min, 25%, median, 75%, max of the share over the simulations).
 void LsmGof(real scalar nsim, real scalar seed, real scalar mask, real scalar threads, real scalar M, string scalar nm, | real scalar usenet, real scalar thr)
 {
@@ -1167,7 +1167,7 @@ void LsmGof(real scalar nsim, real scalar seed, real scalar mask, real scalar th
 	N.open()
 	N.setup(y, dir, X, d, (1, 1, 1), J(1, K, 9), J(1, K, 0), J(n, d, 0), flags, (1, 1, 1 \ 1, 1, 1 \ 1, 1, 1), J(n, 3, 0), J(1, 5, 0), (fam, 1, 1, (fam == 3 ? 1 : 0)), tr)
 	N.append(cuts' \ vec(Dr'))
-	w7 = J(1, 7, 0)
+	w7 = J(1, 8, 0)
 	if (mod(floor(mask / 1), 2) == 1) w7[1] = n
 	if (mod(floor(mask / 2), 2) == 1) w7[2] = n
 	if (mod(floor(mask / 4), 2) == 1) w7[3] = n - 1
@@ -1175,6 +1175,7 @@ void LsmGof(real scalar nsim, real scalar seed, real scalar mask, real scalar th
 	if (mod(floor(mask / 16), 2) == 1) w7[5] = n
 	if (mod(floor(mask / 32), 2) == 1) w7[6] = 1 + nc
 	if (mod(floor(mask / 64), 2) == 1) w7[7] = (fam == 3 ? ncut + 1 : M + 1)
+	if (mod(floor(mask / 128), 2) == 1) w7[8] = 5
 	RW = sum(w7)
 	if (args() < 8) {
 		usenet = (fam != 3)
@@ -1187,16 +1188,16 @@ void LsmGof(real scalar nsim, real scalar seed, real scalar mask, real scalar th
 		exit(498)
 	}
 	out = colshape(res, RW)
-	grp = ("deg", "odeg", "esp", "dsp", "dist", "model", "val")
+	grp = ("deg", "odeg", "esp", "dsp", "dist", "model", "val", "amen")
 	if (dir) grp[1] = "ideg"
 	off = 0
-	for (g = 1; g <= 7; g++) {
+	for (g = 1; g <= 8; g++) {
 		w = w7[g]
 		if (w == 0) continue
 		ob = out[1, (off + 1)..(off + w)]
 		Sm = out[2..(nsim + 1), (off + 1)..(off + w)]
 		st_matrix(nm + "_" + grp[g], lsm_gofsum(ob, Sm))
-		if (g != 6) {
+		if (g != 6 & g != 8) {
 			Q = Sm :/ (rowsum(Sm) :+ (rowsum(Sm) :== 0))
 			ob = ob / max((sum(ob), 1))
 			Q = Q'

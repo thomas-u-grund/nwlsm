@@ -486,7 +486,7 @@ program _nwlsm_gof, rclass
 		if `normal' & `usenet' local gof "`gof' model"
 	}
 	local gof = subinstr(subinstr(`"`gof'"', "~", " ", .), "+", " ", .)
-	local allterms "degree idegree odegree espartners dspartners distance model values"
+	local allterms "degree idegree odegree espartners dspartners distance model values amen"
 	local mask 0
 	local want
 	foreach tok of local gof {
@@ -505,7 +505,7 @@ program _nwlsm_gof, rclass
 			if `nm' != 1 local found
 		}
 		if "`found'" == "" {
-			di as error "{p 0 0 2}estat gof: unknown statistic {bf:`tok'}; choose from degree, idegree, odegree, espartners, dspartners, distance, model and values.{p_end}"
+			di as error "{p 0 0 2}estat gof: unknown statistic {bf:`tok'}; choose from degree, idegree, odegree, espartners, dspartners, distance, model, values and amen.{p_end}"
 			exit 198
 		}
 		if !`dir' & inlist("`found'", "idegree", "odegree") {
@@ -520,8 +520,8 @@ program _nwlsm_gof, rclass
 			di as error "estat gof: values is for the valued families (family(poisson), family(binomial) or family(normal))."
 			exit 198
 		}
-		if `normal' & !`usenet' & !inlist("`found'", "model", "values") {
-			di as error "{p 0 0 2}estat gof: after family(normal) the statistics of the network structure need a threshold for the ties; give {bf:cutoff(}{it:#}{bf:)} (a tie is a value above #), or use model and values.{p_end}"
+		if `normal' & !`usenet' & !inlist("`found'", "model", "values", "amen") {
+			di as error "{p 0 0 2}estat gof: after family(normal) the statistics of the network structure need a threshold for the ties; give {bf:cutoff(}{it:#}{bf:)} (a tie is a value above #), or use model, values and amen.{p_end}"
 			exit 198
 		}
 		local inw : list found in want
@@ -535,6 +535,7 @@ program _nwlsm_gof, rclass
 		if "`t'" == "distance" local mask = `mask' + 16
 		if "`t'" == "model" local mask = `mask' + 32
 		if "`t'" == "values" local mask = `mask' + 64
+		if "`t'" == "amen" local mask = `mask' + 128
 	}
 	mata: st_numscalar("__nwlsm_S", rows(LsmSample("beta")))
 	if `nsim' > scalar(__nwlsm_S) {
@@ -544,7 +545,7 @@ program _nwlsm_gof, rclass
 	scalar drop __nwlsm_S
 	mata: LsmGof(`nsim', `seed', `mask', `threads', 10, "__lsmgof", `usenet', `cutv')
 	* print
-	local order "degree idegree odegree espartners dspartners distance model values"
+	local order "degree idegree odegree espartners dspartners distance model values amen"
 	local g_degree deg
 	local g_idegree ideg
 	local g_odegree odeg
@@ -553,6 +554,7 @@ program _nwlsm_gof, rclass
 	local g_distance dist
 	local g_model model
 	local g_values val
+	local g_amen amen
 	local d_degree "degree"
 	local d_idegree "in-degree"
 	local d_odegree "out-degree"
@@ -561,6 +563,7 @@ program _nwlsm_gof, rclass
 	local d_distance "minimum geodesic distance"
 	local d_model "model statistics"
 	local d_values "tie values"
+	local d_amen "summary statistics of the R package amen"
 	local cnames `e(covariates)'
 	foreach t of local order {
 		local inw : list t in want
@@ -577,6 +580,7 @@ program _nwlsm_gof, rclass
 					local lb : word `i' of `cnames'
 				}
 			}
+			else if "`t'" == "amen" local lb : word `i' of sd_rowmean sd_colmean dyad_dep cycle_dep trans_dep
 			else if "`t'" == "distance" local lb = cond(`i' == `k', "Inf", "`i'")
 			else if "`t'" == "values" {
 				if `normal' local lb = "bin`i'"
@@ -608,8 +612,9 @@ program _nwlsm_gof, rclass
 			if `P'[`i',1] == 0 & `P'[`i',2] == 0 & `P'[`i',4] == 0 continue
 			local lb : word `i' of `labs'
 			local fm "%10.0f"
-			if `P'[`i',1] != floor(`P'[`i',1]) | `P'[`i',2] != floor(`P'[`i',2]) | `P'[`i',4] != floor(`P'[`i',4]) local fm "%10.2f"
-			di as txt %`w's abbrev("`lb'", `w') " {c |}" as res `fm' `P'[`i',1] `fm' `P'[`i',2] %10.2f `P'[`i',3] `fm' `P'[`i',4] %12.2f `P'[`i',5]
+			if "`t'" == "amen" local fm "%10.4f"
+			else if `P'[`i',1] != floor(`P'[`i',1]) | `P'[`i',2] != floor(`P'[`i',2]) | `P'[`i',4] != floor(`P'[`i',4]) local fm "%10.2f"
+			di as txt %`w's abbrev("`lb'", `w') " {c |}" as res `fm' `P'[`i',1] `fm' `P'[`i',2] %10.`=cond("`t'" == "amen", 4, 2)'f `P'[`i',3] `fm' `P'[`i',4] %12.2f `P'[`i',5]
 		}
 		di as txt "{hline `=`w'+1'}{c BT}{hline 52}"
 		return matrix gof_`t' = `P'
@@ -649,7 +654,7 @@ program _nwlsm_gof, rclass
 	return scalar nsim = `nsim'
 	return scalar seed = `seed'
 	if `valued' & `usenet' return scalar cutoff = `cutv'
-	foreach m in deg ideg odeg esp dsp dist model val {
+	foreach m in deg ideg odeg esp dsp dist model val amen {
 		capture matrix drop __lsmgof_`m'
 		capture matrix drop __lsmgof_q_`m'
 	}
