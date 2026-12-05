@@ -46,7 +46,7 @@ end
 mata:
 void lsmt_cmp(real matrix A, real matrix B, string scalar what, real scalar tol, real scalar skip)
 {
-	real scalar k, z, r, m1, m2, s1, s2, e1, e2
+	real scalar k, z, r, m1, m2, s1, s2, e1, e2, ks
 	real rowvector m
 
 	if (cols(A) != cols(B)) _error(3200, "different number of columns in " + what)
@@ -64,9 +64,30 @@ void lsmt_cmp(real matrix A, real matrix B, string scalar what, real scalar tol,
 		z = abs(m1 - m2) / sqrt(e1^2 + e2^2)
 		printf("%s %g: nwame %9.4f (sd %7.4f)  amen %9.4f (sd %7.4f)  z %5.2f  sd ratio %5.2f\n", what, k, m1, s1, m2, s2, z, s1 / s2)
 		if (z > tol) _error(9, "mean differs: " + what + " " + strofreal(k))
+		ks = lsmt_ks(A[., k], B[., k])
+		printf("   Kolmogorov-Smirnov distance of the draws: %5.3f\n", ks)
+		if (ks > 0.12) _error(9, "distribution differs: " + what + " " + strofreal(k))
 		if (s1 / s2 > 1.25 | s1 / s2 < 0.8) _error(9, "sd differs: " + what + " " + strofreal(k))
 	}
 }
+real scalar lsmt_ks(real colvector x, real colvector y)
+{
+	real colvector xs, ys, p
+	real scalar i, j, n1, n2, d, v
+
+	xs = sort(x, 1)
+	ys = sort(y, 1)
+	n1 = rows(xs)
+	n2 = rows(ys)
+	d = 0
+	p = sort(xs \ ys, 1)
+	for (i = 1; i <= rows(p); i = i + 5) {
+		v = p[i]
+		d = max((d, abs(sum(xs :<= v) / n1 - sum(ys :<= v) / n2)))
+	}
+	return(d)
+}
+
 real scalar sd(real colvector x)
 {
 	return(sqrt(variance(x)))
@@ -81,4 +102,33 @@ lsmt_ame cbin0, family(cbin) extra(odmax(5))
 lsmt_ame frn0, family(frn) extra(odmax(4))
 * the row covariate is not identified under the row rank likelihood (amen warns as well): its posterior is the prior, not compared
 lsmt_ame rrl0, family(rrl) skip(1)
+* dyads that were not observed, and the tobit family 
+lsmt_ame nrmna, family(nrm)
+lsmt_ame binna, family(bin)
+* tobit: amen 1.4.5 keeps the diagonal and the missing cells of the latent matrix fixed at their start values under family "tob" (rZ_tob_fc does not update them), so its posterior is
+* slightly off and nwame (which updates them like the other families) is checked by recovery instead: data simulated from known coefficients (n = 60, 40 percent censored)
+set seed 4242
+local nn 60
+clear
+quietly set obs `nn'
+gen double xr = rnormal()
+gen double xc = rnormal()
+mata: n = `nn'; xr = st_data(., "xr"); xc = st_data(., "xc"); a = rnormal(n, 1, 0, .4); b = rnormal(n, 1, 0, .4); c = (sqrt(1.3) + sqrt(0.7)) / 2; d = (sqrt(1.3) - sqrt(0.7)) / 2; e = rnormal(n, n, 0, 1); Z = -0.3 :+ 0.6 * xr * J(1, n, 1) :- 0.5 * J(n, 1, 1) * xc' :+ a * J(1, n, 1) :+ J(n, 1, 1) * b' :+ 0.7 * (c * e + d * e'); Y = Z :* (Z :> 0); _diag(Y, .); st_matrix("TOBY", Y)
+preserve
+clear
+svmat double TOBY
+nwset TOBY*, name(tobnet) directed valued
+restore
+quietly nwame tobnet, family(tob) rowcov(xr) colcov(xc) nscan(8000) burn(1000) seed(5)
+matrix TT = e(coeftable)
+local truth "-0.3 0.6 -0.5"
+forvalues k = 1/3 {
+	local tv : word `k' of `truth'
+	di "tobit coefficient `k': " %7.3f TT[`k', 1] " (sd " %6.3f TT[`k', 2] ")  true " `tv'
+	assert abs(TT[`k', 1] - `tv') < 3 * TT[`k', 2]
+}
+matrix VCt = e(vc)
+di "tobit: residual variance " %6.3f VCt[5, 1] " (true 0.49), rho " %6.3f VCt[4, 1] " (true 0.3)"
+assert abs(VCt[5, 1] - 0.49) < 3 * VCt[5, 2]
+assert abs(VCt[4, 1] - 0.3) < 3 * VCt[4, 2]
 display "PASS test_nwlsm_ame"

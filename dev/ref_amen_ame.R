@@ -25,5 +25,22 @@ dump <- function(name, Y, fit, Xdy = TRUE) {
 }
 write.csv(data.frame(xr = xr, xc = xc), file.path(out, "ameref_xrc.csv"), row.names = FALSE); write.csv(xd, file.path(out, "ameref_xd.csv"), row.names = FALSE)
 run <- function(name, Y, fam, R = 0, ...) { cat(name, "\n"); fit <- ame(Y, Xdyad = Xd, Xrow = cbind(xr), Xcol = cbind(xc), family = fam, R = R, nscan = 30000, burn = 3000, odens = 25, seed = 1, plot = FALSE, print = FALSE, gof = FALSE, ...); dump(name, Y, fit) }
+args <- commandArgs(TRUE)
+if (length(args) == 0 || args[1] == "main") {
 run("nrm0", Yn, "nrm", 0); run("nrm2", Yn, "nrm", 2); run("bin0", Yb, "bin", 0); run("bin1", Yb, "bin", 1)
 run("ord0", Yo, "ord", 0); run("cbin0", Yc, "cbin", 0, odmax = 5); run("frn0", Yf, "frn", 0, odmax = 4); run("rrl0", Yr, "rrl", 0)
+}
+if (length(args) == 0 || args[1] == "extra") {
+# missing dyads, and the tobit family
+# normal family: amen fills a missing cell by a draw that ignores the observed partner value of the dyad (rZ_nrm_fc), which is exact only if both values of a dyad are missing: pairs of cells here
+set.seed(77); Ynm <- Yn; up <- which(row(Ynm) < col(Ynm)); mp <- sample(up, 30); Ynm[mp] <- NA
+mi <- arrayInd(mp, dim(Ynm)); Ynm[cbind(mi[, 2], mi[, 1])] <- NA
+Ybm <- Yb; Ybm[sample(which(row(Ybm) != col(Ybm)), 60)] <- NA
+Zt <- simcorr(ez(0, 0.3), .3, .8); Yt <- pmax(Zt, 0); diag(Yt) <- NA
+run("nrmna", Ynm, "nrm", 0); run("binna", Ybm, "bin", 0)
+# amen 1.4.5 fails for family = "tob" (the initial values use && on a vector, an error in R >= 4.3): the same function with & instead
+fx <- deparse(amen::ame); fx <- gsub("!is.na(Z) && Z < 0", "!is.na(Z) & Z < 0", fx, fixed = TRUE)
+ame_fixed <- eval(parse(text = fx), envir = asNamespace("amen")); environment(ame_fixed) <- asNamespace("amen")
+ame <- ame_fixed
+run("tob0", Yt, "tob", 0)
+}

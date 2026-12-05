@@ -8,6 +8,8 @@ d Version: 1.0.8
 d Distribution-Date: 01dec2026
 f nwlsm.ado
 f nwlsm_version.ado
+f nwame.ado
+f nwame.sthlp
 f _nwlsm_libcheck.ado
 f nwlsm.sthlp
 f nwlsm_estat.ado
@@ -24,6 +26,7 @@ f lib/plugins/macos/lsm_sim_macos.plugin
 f lib/plugins/windows/lsm_sim_windows.plugin
 f lib/plugins/unix/lsm_sim_unix.plugin
 f native/lsm_sim.c
+f native/ame.h
 f native/Makefile
 f native/spi/stplugin.c
 f native/spi/stplugin.h
