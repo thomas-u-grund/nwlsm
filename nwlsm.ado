@@ -23,7 +23,7 @@ program nwlsm, eclass
 	syntax anything(name=netname) [, Dim(integer 2) EDGEcov(string) ABSdiff(string) NODECov(string) NODEOcov(string) NODEIcov(string) NODEMatch(string) NSample(integer 4000) BURNin(integer 10000) ///
 		INTerval(integer 10) SEED(string) PILOT(integer 4) PLEN(integer 500) RANDOMstart SAVEDraws(string) ///
 		SENDER RECEIVER SOCiality SENDERVar(real 1) SENDERDf(real 3) RECEIVERVar(real 1) RECEIVERDf(real 3) SOCIALITYVar(real 1) SOCIALITYDf(real 3) BILinear MKLStarts(integer -1) CHAins(integer 1) THReads(integer 0) CLUsters(integer 0) FAMily(string) TRIals(string) DISPVar(real 1) DISPDf(real 3) ///
-		INFluence(string) NEIghbors(integer 0) WEIght(string) OBVar(real 100) OSIGma(numlist min=2 max=2 >0)]
+		INFluence(string) NEIghbors(integer 0) WEIght(string) OBVar(real 100) OSIGma(numlist min=2 max=2 >0) BETAVar(real 9) ZVar(real -1) ZDf(real -1)]
 	if `dim' < 1 | `dim' > 10 {
 		di as error "dim() must be an integer between 1 and 10"
 		error 198
@@ -430,11 +430,17 @@ program nwlsm, eclass
 	else local __seed = `seed'
 	tempname B V T D Z ACC PP MB ZM ME VT ES ER EO RH QM CM LM CLS WM PRM
 	if !`__io' mata: __nwlsm_in = J(0, 0, .)
+	if `betavar' <= 0 | (`zvar' != -1 & `zvar' <= 0) | (`zdf' != -1 & `zdf' <= 0) {
+		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_in
+		di as error "betavar(), zvar() and zdf() must be positive"
+		error 198
+	}
+	mata: __nwlsm_pr = (`=cond(`betavar' == 9 & `zvar' == -1 & `zdf' == -1, "J(0, 3, .)", "`betavar', `zvar', `zdf'")')
 	capture noisily mata: LsmFit(__nwlsm_y, `__dir', __nwlsm_X, `dim', `nsample', `burnin', `interval', `__seed', `pilot', `plen', ///
 		`=("`randomstart'" != "")', strtoreal(tokens("`__opt'")), ("`B'", "`V'", "`T'", "`D'", "`Z'", "`ACC'", "`PP'", "`MB'", "`ZM'", "`ME'", "`VT'", "`ES'", "`ER'", "`EO'", "`RH'", "`QM'", "`CM'", "`LM'", "`CLS'", "`WM'", "`PRM'"), __nwlsm_tr, __nwlsm_in)
 	local __rc = _rc
 	mata: st_local("__ny", strofreal(sum((__nwlsm_y :< .) :& (__nwlsm_y :!= .)) - sum(diagonal(__nwlsm_y) :< .)))
-	capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_in
+	capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_in __nwlsm_pr
 	if `__rc' exit `__rc'
 	if !`__dir' local __ny = `__ny' / 2
 	local __allnames `__names'

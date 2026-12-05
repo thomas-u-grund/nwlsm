@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Prior options `betavar()`, `zvar()`, `zdf()`:** prior variance of the intercept and covariate coefficients, and scale and degrees of freedom of the prior of the variance of the positions (latentnet's `beta.var`, `Z.var`, `Z.var.df`); the defaults reproduce the earlier fits exactly (test `test_nwlsm_prior`). A prior mean of the coefficients is not offered (fixed at 0).
 - **Two-mode latent space model:** `nwlsm` accepts a two-mode network (latentnet's bipartite case): both modes share one latent space, only the dyads between the modes are
   observations; edge covariates as two-mode networks or matrices, sociality, BIC and plots work; gof, ppcheck and cv are refused. Test `test_nwlsm_twomode` (intercept, mean log likelihood
   and BIC against latentnet).

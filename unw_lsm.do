@@ -776,6 +776,7 @@ void LsmFit(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 	real scalar interval, real scalar seed, real scalar pilot, real scalar plen, real scalar random,
 	real rowvector opt, string rowvector nm, | real matrix tr, real matrix io)
 {
+	external __nwlsm_pr
 	class LsmNat scalar N
 	real scalar fam, disp0, n, nc, K, S, Sc, C, G, ng, k, it, rows_, off, nd, matok, na, t, i, g2, bi, hasio, q, s20
 	real rowvector prior, pvar, b0, flags, mb, act, cl, isv
@@ -798,8 +799,12 @@ void LsmFit(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 	flags = opt[1..4]
 	act = opt[1..3]
 	na = sum(act)
-	pvar = lsm_priorvar(X, n, dir, 9)
+	pvar = lsm_priorvar(X, n, dir, (rows(__nwlsm_pr) == 0 ? 9 : __nwlsm_pr[1]))
 	prior = (0.125 * n^(2 / d), sqrt(n), 0.125 * n^(2 / d))
+	if (rows(__nwlsm_pr) > 0) {
+		if (__nwlsm_pr[2] > 0) prior[1] = __nwlsm_pr[2]
+		if (__nwlsm_pr[3] > 0) prior[2] = __nwlsm_pr[3]
+	}
 	cl = J(1, 5, 0)
 	if (G > 0) cl = (G, 0.125 * (n / G)^(2 / d), sqrt(n / G), 2 * 0.125 * n^(2 / d), sqrt(n / G))
 	EPrior = (opt[5], opt[6], opt[5] \ opt[7], opt[8], opt[7] \ opt[9], opt[10], opt[9])

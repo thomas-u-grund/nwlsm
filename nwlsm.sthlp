@@ -35,6 +35,8 @@ A two-mode network is fitted as latentnet fits a bipartite network: the actors o
 {synoptline}
 {synopt :{opt fam:ily(name)}}distribution of the tie values: {cmd:bernoulli} (default; binary ties), {cmd:poisson}, {cmd:binomial} or {cmd:normal} (alias {cmd:gaussian}){p_end}
 {synopt :{opt tri:als(spec)}}binomial family: the number of trials, as a number, a network or a Stata matrix{p_end}
+{synopt :{opt betav:ar(#)}}prior variance of the intercept (default 9); for a covariate it is divided by the mean square of the covariate over the dyads, as in latentnet's {cmd:beta.var}{p_end}
+{synopt :{opt zvar(#)}, {opt zdf(#)}}scale and degrees of freedom of the scaled inverse chi-squared prior of the variance of the positions; defaults 0.125 n^(2/d) and sqrt(n) (latentnet's {cmd:Z.var} and {cmd:Z.var.df}){p_end}
 {synopt :{opt dispv:ar(#)}, {opt dispd:f(#)}}normal family: scale (default 1) and degrees of freedom (default 3) of the prior of the dispersion (the variance of the values){p_end}
 {synopt :{opt dim(#)}}number of latent dimensions, 1 to 10; default {cmd:2}{p_end}
 {synopt :{opt edgecov(list)}}edge covariates: networks of the same actors, or Stata matrices with one row and column per actor; the diagonal is ignored, missing values off the diagonal are an error{p_end}
