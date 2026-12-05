@@ -19,6 +19,8 @@
 {synoptline}
 {synopt :{opt clu:sters(numlist)}}numbers of clusters to compare: 0 (no clusters) and 2 to 6; default {cmd:0 2 3 4}{p_end}
 {synopt :{opt eff:obs(string)}}effective number of observations of the BIC: {cmd:ties} (default), {cmd:dyads} or {cmd:actors}{p_end}
+{synopt :{opt cv(#)}}k-fold cross-validation of held-out dyads with # folds (2 to 50), for every number of clusters; the AUC, mean log loss and Brier score of the held-out ties (for valued networks the RMSE, correlation and MAE){p_end}
+{synopt :{opt cvs:eed(#)}}seed of the random folds; default {cmd:1}; the folds are the same for every number of clusters{p_end}
 {synopt :{opt ref:it}}fit the model with the smallest BIC again, so that it is the active model afterwards{p_end}
 {synopt :{opt nol:ist}}do not list the table{p_end}
 {synopt :{opt graph}}plot the BIC (and the BIC of the ties, of the positions and, if present, of the random effects) against the number of clusters; a dashed line marks the smallest BIC{p_end}
@@ -33,6 +35,9 @@
 {pstd}
 {cmd:nwlsmselect} fits {help nwlsm} to the network {it:netname} once for every number of clusters in {opt clusters()}, computes the BIC of latentnet's {cmd:bic.ergmm()} for each fit ({cmd:estat bic} of {help nwlsm}) and lists the fits ranked by BIC, with the parts of the BIC for the ties given the positions and for the positions,
 the posterior mean log likelihood and the difference to the smallest BIC. All fits use the same options and the same {opt seed()} (without it, a seed is drawn for each fit from Stata's generator). Without {opt refit} the active estimation results are those of the last fit.
+With {opt cv(#)} the observed dyads are also cut at random into # folds. Each fold is hidden in turn (its dyads are treated as missing and left out of the likelihood), the model is fitted to the rest and the posterior mean tie probability (or expected value) of the hidden dyads is compared with what was observed; the scores pool all held-out dyads. The cross-validation answers a different question than the BIC (how well ties that were not used are predicted) and costs # fits per number of clusters.
+
+{pstd}
 The BIC is a rough guide: latentnet itself warns that it is not certain to be appropriate for choosing the dimension, the random effects or between clustered and unclustered models.
 
 
@@ -40,12 +45,14 @@ The BIC is a rough guide: latentnet itself warns that it is not certain to be ap
 
 {phang2}{cmd:. nwwebuse lazega, nwclear}{p_end}
 {phang2}{cmd:. nwlsmselect lazega_fr, clusters(0 2 3 4) absdiff(seniority) seed(12) refit graph}{p_end}
+{phang2}{cmd:. nwlsmselect lazega_fr, clusters(0 2) absdiff(seniority) seed(12) cv(5)}{p_end}
 
 
 {title:Stored results}
 
 {synoptset 16 tabbed}{...}
 {synopt :{cmd:r(best)}}number of clusters with the smallest BIC{p_end}
+{synopt :{cmd:r(cv)}}with {opt cv()}: matrix with one row per number of clusters: clusters, AUC, log loss, Brier score and number of held-out dyads (valued networks: RMSE, correlation, MAE){p_end}
 {synopt :{cmd:r(table)}}matrix with one row per fit: clusters, BIC, BIC of the ties, BIC of the positions, BIC of the random effects, mean log likelihood, clusters used by the EM fit, difference to the smallest BIC{p_end}
 
 

@@ -21,7 +21,7 @@ END
 
 DIALOG main, title("nwlsmselect - Number of latent clusters by BIC")
 BEGIN
-  TEXT tx_net 20 12 260 ., label("Network (binary):")
+  TEXT tx_net 20 12 260 ., label("Network:")
   COMBOBOX cb_net 290 12 200 ., dropdown contents(netlist) nomem
   GROUPBOX gb_sel 10 40 580 120, label("Selection")
   TEXT tx_clu 20 60 260 ., label("Numbers of clusters (0 = none, 2 to 6):")
@@ -29,7 +29,9 @@ BEGIN
   TEXT tx_eff 20 88 260 ., label("Effective number of observations:")
   COMBOBOX cb_eff 290 88 200 ., dropdownlist contents(l_eff) values(l_eff_v) nomem
   CHECKBOX cx_ref 20 116 540 ., label("fit the best model again, so that it is the active model afterwards (refit)")
-  CHECKBOX cx_nol 20 138 540 ., label("do not list the table (nolist)")
+  CHECKBOX cx_nol 20 138 250 ., label("do not list the table (nolist)")
+  TEXT tx_cv 290 140 200 ., label("Cross-validation folds (0 = none):")
+  SPINNER sp_cv 495 138 70 ., default(0) min(0) max(50) nomem
   GROUPBOX gb_gr 10 168 580 86, label("Graph of the BIC and its parts")
   CHECKBOX cx_gr 20 188 300 ., label("draw the graph") onclickon(script gr_on) onclickoff(script gr_off)
   TEXT tx_gn 20 216 120 ., label("Graph name:")
@@ -112,6 +114,9 @@ BEGIN
 	}
 	if main.cx_ref {
 		put " refit"
+	}
+	if main.sp_cv {
+		put " cv(" main.sp_cv ")"
 	}
 	if main.cx_nol {
 		put " nolist"

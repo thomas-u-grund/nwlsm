@@ -4,7 +4,7 @@
 capture program drop nwlsmselect
 program nwlsmselect, rclass
 	version 14
-	syntax anything(name=netname) [, CLUsters(numlist integer >=0 <=6) EFFobs(string) REFit NOList GRAPH GNAME(string) GOPts(string asis) *]
+	syntax anything(name=netname) [, CLUsters(numlist integer >=0 <=6) EFFobs(string) CV(integer 0) CVSeed(integer 1) REFit NOList GRAPH GNAME(string) GOPts(string asis) *]
 	_nwlsm_libcheck
 	if "`clusters'" == "" local clusters "0 2 3 4"
 	local clusters : list uniq clusters
@@ -22,8 +22,12 @@ program nwlsmselect, rclass
 		di as error "option influence() cannot be used with nwlsmselect"
 		exit 198
 	}
+	if `cv' != 0 & (`cv' < 2 | `cv' > 50) {
+		di as error "cv() must be between 2 and 50 folds"
+		exit 198
+	}
 	local nm : word count `clusters'
-	tempname T
+	tempname T CVT
 	matrix `T' = J(`nm', 8, .)
 	local i 0
 	foreach g of local clusters {
@@ -71,6 +75,66 @@ program nwlsmselect, rclass
 		di as text "{hline 72}"
 		di as text "{p 0 0 2}Sorted by BIC, smaller is better; 0 clusters is the model without clusters. The BIC compares fits to the same network with the same options.{p_end}"
 	}
+	* k-fold cross-validation: the observed dyads are cut into cv() random folds; every fold is hidden in turn (missing, left out of the likelihood), the model is fitted
+	* to the rest and the posterior mean tie probability (or expected value) of the hidden dyads is compared with the observed values; the same folds for every number of clusters
+	if `cv' > 0 {
+		tempname CA PP
+		quietly nwtomata `netname', mat(__nwlsm_cvmat)
+		mata: st_matrix("`CA'", __nwlsm_cvmat)
+		capture mata: mata drop __nwlsm_cvmat
+		_nwsyntax `netname', max(1)
+		local cvdir = ("`directed'" == "true")
+		mata: st_local("cvvalued", strofreal(any((st_matrix("`CA'") :!= 0) :* (st_matrix("`CA'") :!= 1) :* (st_matrix("`CA'") :< .))))
+		local fam 0
+		if strpos(lower(`"`options'"'), "family(") local fam = !regexm(lower(`"`options'"'), "family\( *(bernoulli|binary) *\)")
+		matrix `CVT' = J(`nm', 5, .)
+		local i 0
+		foreach g of local clusters {
+			local ++i
+			mata: LsmCvSetup("`CA'", `cvdir', `cv', `cvseed')
+			forvalues f = 1/`cv' {
+				mata: LsmCvHide(`f', "__nwlsm_cvB")
+				preserve
+				quietly {
+					clear
+					set obs `=rowsof(`CA')'
+					forvalues j = 1/`=rowsof(`CA')' {
+						gen double __cv`j' = .
+					}
+					mata: st_store(., ., st_matrix("__nwlsm_cvB"))
+					nwset __cv*, name(__nwlsm_cvnet) `=cond(`cvdir', "directed", "undirected")' `=cond(`fam' | `cvvalued', "valued", "")'
+				}
+				restore
+				if `g' == 0 quietly nwlsm __nwlsm_cvnet, `options'
+				else quietly nwlsm __nwlsm_cvnet, `options' clusters(`g')
+				matrix `PP' = e(P)
+				mata: LsmCvStore(`f', "`PP'")
+				quietly nwdrop __nwlsm_cvnet
+			}
+			mata: st_matrix("__nwlsm_cvM", LsmCvMetrics(`fam', `cvdir'))
+			matrix `CVT'[`i', 1] = `g'
+			forvalues k = 1/4 {
+				matrix `CVT'[`i', `k' + 1] = __nwlsm_cvM[1, `k']
+			}
+		}
+		capture matrix drop __nwlsm_cvM __nwlsm_cvB
+		capture mata: mata drop __nwlsm_cvA __nwlsm_cvF __nwlsm_cvP
+		if `fam' | `cvvalued' matrix colnames `CVT' = clusters rmse corr mae dyads
+		else matrix colnames `CVT' = clusters auc logloss brier dyads
+		if "`nolist'" == "" {
+			di
+			di as text "{p 0 2 2}`cv'-fold cross-validation of held-out dyads, network {bf:`netname'}{p_end}"
+			di as text "{hline 62}"
+			if `fam' | `cvvalued' di as text %10s "Clusters" %13s "RMSE" %13s "Correlation" %13s "MAE" %11s "Dyads"
+			else di as text %10s "Clusters" %13s "AUC" %13s "Log loss" %13s "Brier" %11s "Dyads"
+			di as text "{hline 62}"
+			forvalues i = 1/`nm' {
+				di as result %10.0f `CVT'[`i', 1] %13.4f `CVT'[`i', 2] %13.4f `CVT'[`i', 3] %13.4f `CVT'[`i', 4] %11.0f `CVT'[`i', 5]
+			}
+			di as text "{hline 62}"
+			di as text "{p 0 0 2}Each fold of observed dyads is left out of the fit and predicted from the others. Higher AUC, lower log loss, Brier score and RMSE are better.{p_end}"
+		}
+	}
 	if "`gname'" != "" | `"`gopts'"' != "" {
 		if "`graph'" == "" {
 			di as error "gname() and gopts() need the option graph"
@@ -110,6 +174,7 @@ program nwlsmselect, rclass
 		if `bestG' == 0 quietly nwlsm `netname', `options'
 		else quietly nwlsm `netname', `options' clusters(`bestG')
 	}
+	if `cv' > 0 return matrix cv = `CVT'
 	return matrix table = `T'
 	return scalar best = `bestG'
 end

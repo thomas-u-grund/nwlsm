@@ -59,6 +59,11 @@ capture mata: mata drop LsmPlotDrawStore()
 capture mata: mata drop LsmBic()
 capture mata: mata drop LsmBicFit()
 capture mata: mata drop LsmBicG()
+capture mata: mata drop LsmCvSetup()
+capture mata: mata drop LsmCvHide()
+capture mata: mata drop LsmCvStore()
+capture mata: mata drop LsmCvMetrics()
+capture mata: mata drop lsm_auc()
 capture mata: mata drop lsm_condmle_fam()
 capture mata: mata drop lsm_condmle()
 capture mata: mata drop lsm_kmeans()
@@ -1592,6 +1597,106 @@ real rowvector lsm_condmle_fam(real matrix y, real scalar dir, real matrix X, re
 		ll = ll1
 	}
 	return((ll, beta'))
+}
+
+// ---- k-fold cross-validation of held-out dyads (nwlsmselect, cv()) ----
+// area under the ROC curve of the scores p for the binary outcomes y (mid-ranks for ties); missing if there is no tie or no non-tie
+real scalar lsm_auc(real colvector p, real colvector y)
+{
+	real scalar m, i, j, n1, n0, sr
+	real colvector o, rk, ps
+
+	m = rows(p)
+	n1 = sum(y :== 1)
+	n0 = m - n1
+	if (n1 == 0 | n0 == 0) return(.)
+	o = order(p, 1)
+	ps = p[o]
+	rk = J(m, 1, .)
+	i = 1
+	while (i <= m) {
+		j = i
+		while (j < m) {
+			if (ps[j + 1] != ps[i]) break
+			j++
+		}
+		rk[i..j] = J(j - i + 1, 1, (i + j) / 2)
+		i = j + 1
+	}
+	sr = sum(rk[invorder(o)] :* (y :== 1))
+	return((sr - n1 * (n1 + 1) / 2) / (n1 * n0))
+}
+
+// the matrix A of the network (missing diagonal ok) is stored; every observed dyad (undirected: pair) gets a random fold 1..K
+void LsmCvSetup(string scalar mname, real scalar dir, real scalar K, real scalar seed)
+{
+	external __nwlsm_cvA, __nwlsm_cvF, __nwlsm_cvP
+	real scalar n, i, j, m, k
+	real matrix idx
+	real colvector u, o, fold
+	transmorphic rs
+
+	__nwlsm_cvA = st_matrix(mname)
+	n = rows(__nwlsm_cvA)
+	idx = J(0, 2, .)
+	for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
+		if (i == j | (!dir & j < i) | __nwlsm_cvA[i, j] >= .) continue
+		idx = idx \ (i, j)
+	}
+	m = rows(idx)
+	rs = rngstate()
+	rseed(seed)
+	u = runiform(m, 1)
+	rngstate(rs)
+	o = order(u, 1)
+	fold = J(m, 1, .)
+	fold[o] = mod((1::m) :- 1, K) :+ 1
+	__nwlsm_cvF = J(n, n, 0)
+	for (k = 1; k <= m; k++) {
+		__nwlsm_cvF[idx[k, 1], idx[k, 2]] = fold[k]
+		if (!dir) __nwlsm_cvF[idx[k, 2], idx[k, 1]] = fold[k]
+	}
+	__nwlsm_cvP = J(n, n, .)
+}
+
+// the matrix of the network without the dyads of fold f (missing instead), copied to the Stata matrix mname
+void LsmCvHide(real scalar f, string scalar mname)
+{
+	external __nwlsm_cvA, __nwlsm_cvF
+	real matrix B
+
+	B = __nwlsm_cvA
+	B = B :/ (__nwlsm_cvF :!= f)
+	st_matrix(mname, B)
+}
+
+// the predictions of the fit (Stata matrix mname, the posterior mean P) for the dyads of fold f
+void LsmCvStore(real scalar f, string scalar mname)
+{
+	external __nwlsm_cvF, __nwlsm_cvP
+	real matrix P
+
+	P = st_matrix(mname)
+	__nwlsm_cvP = editmissing(__nwlsm_cvP, 0) :* (__nwlsm_cvF :!= f) :+ P :* (__nwlsm_cvF :== f)
+}
+
+// score of all held-out dyads: binary (fam 0): AUC, mean log loss, Brier score; valued: RMSE, correlation, MAE; and the number of dyads
+real rowvector LsmCvMetrics(real scalar fam, real scalar dir)
+{
+	external __nwlsm_cvA, __nwlsm_cvF, __nwlsm_cvP
+	real colvector y, p
+	real matrix M
+	real scalar eps
+
+	M = (dir ? (__nwlsm_cvF :> 0) : (uppertriangle(__nwlsm_cvF, 0) :> 0))
+	y = select(vec(__nwlsm_cvA), vec(M))
+	p = select(vec(__nwlsm_cvP), vec(M))
+	if (fam == 0) {
+		eps = 1e-12
+		p = rowmin((rowmax((p, J(rows(p), 1, eps))), J(rows(p), 1, 1 - eps)))
+		return((lsm_auc(p, y), -mean(y :* ln(p) + (1 :- y) :* ln(1 :- p)), mean((y - p) :^ 2), rows(y)))
+	}
+	return((sqrt(mean((y - p) :^ 2)), (sum((y :- mean(y)) :^ 2) > 0 & sum((p :- mean(p)) :^ 2) > 0 ? correlation((y, p))[1, 2] : .), mean(abs(y - p)), rows(y)))
 }
 
 // k-means (Lloyd, nstart random starts from data points); returns the cluster of every row, the centres, the within sums of squares

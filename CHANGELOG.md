@@ -4,6 +4,8 @@
 
 ### Added
 
+- **`nwlsmselect, cv(#)`: k-fold cross-validation of held-out dyads** for every number of clusters (AUC, mean log loss and Brier score; for valued networks RMSE, correlation
+  and MAE), stored in `r(cv)`; `cvseed()` sets the folds. Dialog field. Test `test_nwlsm_cv` (the AUC equals pROC's; folds reproducible).
 - **`estat bic` and `nwlsmselect` for valued networks (Poisson, binomial, normal) and for the bilinear model**, as latentnet's `bic.ergmm()` (conditional maximum
   likelihood of the coefficients and, for the normal family, the variance; the number of tie-count observations is the number of non-zero dyads). The influence model
   has none. Tests `test_nwlsm_bic_fam` (all components equal latentnet's for seven fits; complete fits within 3 per cent; reference `dev/ref_latentnet_bic_fam.R`).
