@@ -3,7 +3,7 @@
 \section{What \texorpdfstring{\nwlsm}{nwlsm}{} does not do}
 
 \begin{itemize}[nosep]
-  \item \textbf{One network at one time.} The model describes one network observed once. There are no dynamic networks, no two-mode (bipartite) networks, and no model for several networks at once.
+  \item \textbf{One network at one time.} The model describes one network observed once. There are no dynamic networks, a two-mode (bipartite) network is fitted with the actors of both modes in one latent space but without sender and receiver effects, node variable effects and simulation based checks, and no model for several networks at once.
   \item \textbf{Influence.} The influence model covers one network and one outcome wave with a Gaussian outcome. Not implemented are the hierarchical model for several networks with random coefficients, the susceptibility indicator of Sweet and Adhikari, several outcome waves, and binary or count outcomes.
   \item \textbf{Valued networks.} The families are Poisson, binomial and normal. There is no ordered-category family. Goodness of fit for valued networks goes beyond the distribution of the values only through the structure statistics of a cutoff network.
   \item \textbf{BIC.} \texttt{estat bic} and \texttt{nwlsmselect} are not available for the influence model.

@@ -28,6 +28,7 @@
 
 {pstd}
 {it:netname} is a one-mode network of the nwcommands family, undirected or directed, binary or (with {opt family()}) valued. Self-loops are ignored; ties with a missing value are left out of the likelihood.
+A two-mode network is fitted as latentnet fits a bipartite network: the actors of both modes have positions in one latent space and only the dyads between the modes are observations (the dyads within a mode do not exist). It takes {opt edgecov()} with two-mode networks of the same shape or matrices with one row for each actor of the first and one column for each actor of the second mode, and {opt sociality}; {opt sender}, {opt receiver}, {opt influence()}, node variable effects, {cmd:estat gof}, {cmd:estat ppcheck} and {cmd:nwlsmselect, cv()} are not available for it. {cmd:e(twomode)}, {cmd:e(N_mode1)} and {cmd:e(N_mode2)} are returned.
 
 {synoptset 28 tabbed}{...}
 {synopthdr}

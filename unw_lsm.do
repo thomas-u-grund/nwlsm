@@ -39,6 +39,8 @@ capture mata: mata drop lsm_procrustes()
 capture mata: mata drop lsm_ymat()
 capture mata: mata drop lsm_node_covs()
 capture mata: mata drop lsm_match_str()
+capture mata: mata drop lsm_bip_full()
+capture mata: mata drop lsm_bip_mask()
 capture mata: mata drop LsmFit()
 capture mata: mata drop LsmCheck()
 capture mata: mata drop LsmSample()
@@ -555,6 +557,33 @@ real matrix lsm_node_covs(string scalar var, real scalar n)
 
 	v = st_data(., var)
 	return(abs(v * J(1, n, 1) - J(n, 1, 1) * v'))
+}
+
+// the n x n matrix (n = n1 + n2) of a two-mode network B (n1 x n2): B between the modes (symmetric), fill within the modes and on the diagonal
+real matrix lsm_bip_full(real matrix B, real scalar n1, real scalar fill)
+{
+	real scalar n2, n
+	real matrix Y
+
+	n2 = cols(B)
+	n = n1 + n2
+	Y = J(n, n, fill)
+	Y[1..n1, (n1 + 1)..n] = B
+	Y[(n1 + 1)..n, 1..n1] = B'
+	return(Y)
+}
+
+// the n x n matrix of a two-mode network with the cells within a mode (and the diagonal) set to fill
+real matrix lsm_bip_mask(real matrix Yf, real scalar n1, real scalar fill)
+{
+	real scalar n
+	real matrix Y
+
+	n = rows(Yf)
+	Y = Yf
+	Y[1..n1, 1..n1] = J(n1, n1, fill)
+	Y[(n1 + 1)..n, (n1 + 1)..n] = J(n - n1, n - n1, fill)
+	return(Y)
 }
 
 // 1 where two actors have the same string value (nodematch on a string variable)

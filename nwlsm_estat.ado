@@ -8,6 +8,10 @@ program nwlsm_estat, rclass
 	gettoken subcmd rest : 0, parse(" ,")
 	local subcmd = lower(trim("`subcmd'"))
 	if "`e(cmd)'" != "nwlsm" error 301
+	if "`e(twomode)'" == "yes" & inlist("`subcmd'", "gof", "ppcheck") {
+		di as error "{p 0 0 2}estat `subcmd' is not available after a fit to a two-mode network (the simulation would also draw the dyads within a mode).{p_end}"
+		exit 198
+	}
 	if "`subcmd'" == "positions" {
 		_nwlsm_positions `rest'
 		return add

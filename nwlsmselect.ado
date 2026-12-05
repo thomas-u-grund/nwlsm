@@ -83,6 +83,10 @@ program nwlsmselect, rclass
 		mata: st_matrix("`CA'", __nwlsm_cvmat)
 		capture mata: mata drop __nwlsm_cvmat
 		_nwsyntax `netname', max(1)
+		if "`is2mode'" == "true" {
+			di as error "{p 0 0 2}cv() is not available for the two-mode network {bf:`netname'}.{p_end}"
+			exit 198
+		}
 		local cvdir = ("`directed'" == "true")
 		mata: st_local("cvvalued", strofreal(any((st_matrix("`CA'") :!= 0) :* (st_matrix("`CA'") :!= 1) :* (st_matrix("`CA'") :< .))))
 		local fam 0

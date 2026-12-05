@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Two-mode latent space model:** `nwlsm` accepts a two-mode network (latentnet's bipartite case): both modes share one latent space, only the dyads between the modes are
+  observations; edge covariates as two-mode networks or matrices, sociality, BIC and plots work; gof, ppcheck and cv are refused. Test `test_nwlsm_twomode` (intercept, mean log likelihood
+  and BIC against latentnet).
 - **`estat gof, gof(amen)`:** the summary statistics of amen's `gofstats()` (sd of the row means, sd of the column means, dyad dependence, cycle dependence, transitive
   dependence) for the observed and the simulated networks, in every family; computed in the plugin (**plugin protocol 7**: the Linux and Windows plugins must be rebuilt
   by CI before a release). Test `test_nwlsm_gof_amen` (the observed values equal `amen::gofstats()` for six value matrices and for a network with unobserved dyads).

@@ -151,9 +151,24 @@ program nwlsm, eclass
 	_nwlsm_libcheck
 	set more off
 	_nwsyntax `netname', max(1)
+	* a two-mode network is fitted as latentnet does for a bipartite network: all actors of both modes get a position in one latent space, the dyads between
+	* the modes are the observations and the dyads within a mode do not exist (they are treated as not observed)
+	local __bip 0
+	local __n1 0
+	local __n2 0
 	if "`is2mode'" == "true" {
-		di as error "nwlsm fits one-mode networks; `netname' is a two-mode network."
-		error 198
+		mata: st_local("__n1", strofreal(`netobj'->get_nodes_mode1()))
+		mata: st_local("__n2", strofreal(`netobj'->get_nodes_mode2()))
+		local __bip 1
+		local directed "false"
+		if `"`influence'"' != "" | "`sender'`receiver'" != "" {
+			di as error "{p 0 0 2}`netname' is a two-mode network: influence(), sender and receiver are not available for it (use sociality).{p_end}"
+			error 198
+		}
+		if `"`absdiff'`nodecov'`nodeocov'`nodeicov'`nodematch'"' != "" {
+			di as error "{p 0 0 2}`netname' is a two-mode network: node variable effects (absdiff(), nodecov(), nodematch() ...) are not available for it; use edgecov() with two-mode networks or matrices.{p_end}"
+			error 198
+		}
 	}
 	if "`valued'" == "true" & `__fam' == 0 {
 		mata: st_local("__valok", strofreal(`netobj'->get_arcs_count() == 0 | (`netobj'->get_maximum() <= 1 & `netobj'->get_minimum() >= 0 & `netobj'->get_arcs_sum() == `netobj'->get_arcs_count())))
@@ -221,18 +236,29 @@ program nwlsm, eclass
 	capture mata: mata drop __nwlsm_tr
 	if `__fam' == 0 mata: __nwlsm_y = lsm_ymat(*(`netobj'->get_matrix()))
 	else mata: __nwlsm_y = *(`netobj'->get_matrix())
+	if `__bip' mata: __nwlsm_y = lsm_bip_mask(__nwlsm_y, `__n1', .)
 	mata: __nwlsm_tr = J(0, 0, .)
 	mata: __nwlsm_X = J(0, `nodes', .)
 	local __names "_cons"
 	foreach __c of local edgecov {
 		capture _nwsyntax `__c', max(1) other(__cv)
 		if !_rc {
-			if "`__cvis2mode'" == "true" | `__cvnodes' != `nodes' {
+			if `__bip' & "`__cvis2mode'" == "true" {
+				mata: st_local("__cvr", strofreal(`__cvnetobj'->get_nodes_mode1()))
+				mata: st_local("__cvc", strofreal(`__cvnetobj'->get_nodes_mode2()))
+				if `__cvr' != `__n1' | `__cvc' != `__n2' {
+					capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+					di as error "{p 0 0 2}the edge covariate {bf:`__c'} must be a two-mode network with the `__n1' x `__n2' actors of {bf:`netname'}.{p_end}"
+					error 198
+				}
+				mata: __nwlsm_X = __nwlsm_X \ lsm_bip_mask(*(`__cvnetobj'->get_matrix()), `__n1', 0)
+			}
+			else if "`__cvis2mode'" == "true" | `__cvnodes' != `nodes' | `__bip' {
 				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
 				di as error "{p 0 0 2}the edge covariate {bf:`__c'} must be a one-mode network of the same `nodes' actors as {bf:`netname'}.{p_end}"
 				error 198
 			}
-			mata: __nwlsm_X = __nwlsm_X \ *(`__cvnetobj'->get_matrix())
+			else mata: __nwlsm_X = __nwlsm_X \ *(`__cvnetobj'->get_matrix())
 		}
 		else {
 			capture confirm matrix `__c'
@@ -240,6 +266,11 @@ program nwlsm, eclass
 				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
 				di as error "{p 0 0 2}edgecov(): {bf:`__c'} is neither a network nor a Stata matrix.{p_end}"
 				error 198
+			}
+			if `__bip' & rowsof(`__c') == `__n1' & colsof(`__c') == `__n2' {
+				mata: __nwlsm_X = __nwlsm_X \ lsm_bip_full(st_matrix("`__c'"), `__n1', 0)
+				local __names `__names' edgecov_`__c'
+				continue
 			}
 			if rowsof(`__c') != `nodes' | colsof(`__c') != `nodes' {
 				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
@@ -476,6 +507,11 @@ program nwlsm, eclass
 	ereturn local positions "minimum Kullback-Leibler (MKL) positions"
 	ereturn local start = cond("`randomstart'" != "", "random", cond(`__fam' == 0, "classical scaling of the geodesic distances", "classical scaling of the tie values"))
 	ereturn scalar N_nodes = `nodes'
+	if `__bip' {
+		ereturn local twomode "yes"
+		ereturn scalar N_mode1 = `__n1'
+		ereturn scalar N_mode2 = `__n2'
+	}
 	ereturn scalar dim = `dim'
 	ereturn scalar degenerate = `__degen'
 	ereturn scalar nsample = `__nsample_total'
