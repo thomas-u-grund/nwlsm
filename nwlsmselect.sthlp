@@ -24,14 +24,14 @@
 {synopt :{opt graph}}plot the BIC (and the BIC of the ties, of the positions and, if present, of the random effects) against the number of clusters; a dashed line marks the smallest BIC{p_end}
 {synopt :{opt gname(name)}}name of the graph{p_end}
 {synopt :{opt gopts(string)}}further {help twoway} options for the graph, such as {cmd:title()} or {cmd:scheme()}{p_end}
-{synopt :{it:nwlsm_options}}options of {help nwlsm} for every fit, such as {opt dim()}, {opt edgecov()}, {opt absdiff()}, {opt sender}, {opt nsample()} and {opt seed()}; not {opt influence()}, {opt bilinear} or {opt family()}{p_end}
+{synopt :{it:nwlsm_options}}options of {help nwlsm} for every fit, such as {opt dim()}, {opt edgecov()}, {opt absdiff()}, {opt sender}, {opt nsample()} and {opt seed()}; not {opt influence()}{p_end}
 {synoptline}
 
 
 {title:Description}
 
 {pstd}
-{cmd:nwlsmselect} fits {help nwlsm} to the binary network {it:netname} once for every number of clusters in {opt clusters()}, computes the BIC of latentnet's {cmd:bic.ergmm()} for each fit ({cmd:estat bic} of {help nwlsm}) and lists the fits ranked by BIC, with the parts of the BIC for the ties given the positions and for the positions,
+{cmd:nwlsmselect} fits {help nwlsm} to the network {it:netname} once for every number of clusters in {opt clusters()}, computes the BIC of latentnet's {cmd:bic.ergmm()} for each fit ({cmd:estat bic} of {help nwlsm}) and lists the fits ranked by BIC, with the parts of the BIC for the ties given the positions and for the positions,
 the posterior mean log likelihood and the difference to the smallest BIC. All fits use the same options and the same {opt seed()} (without it, a seed is drawn for each fit from Stata's generator). Without {opt refit} the active estimation results are those of the last fit.
 The BIC is a rough guide: latentnet itself warns that it is not certain to be appropriate for choosing the dimension, the random effects or between clustered and unclustered models.
 

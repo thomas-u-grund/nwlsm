@@ -4,6 +4,9 @@
 
 ### Added
 
+- **`estat bic` and `nwlsmselect` for valued networks (Poisson, binomial, normal) and for the bilinear model**, as latentnet's `bic.ergmm()` (conditional maximum
+  likelihood of the coefficients and, for the normal family, the variance; the number of tie-count observations is the number of non-zero dyads). The influence model
+  has none. Tests `test_nwlsm_bic_fam` (all components equal latentnet's for seven fits; complete fits within 3 per cent; reference `dev/ref_latentnet_bic_fam.R`).
 - **Node covariate effects:** `nodecov()` (x_i + x_j), `nodeocov()` (sender), `nodeicov()` (receiver) and `nodematch()` (1 when x_i = x_j; numeric or string
   variables), the ergm terms of the same names. Dialog field "Node effects". Tests `test_nwlsm_nodecov` (equals the matching `edgecov()` fit exactly; errors) and
   `test_nwlsm_nodecov_latentnet` (posterior means within 0.5 posterior sd of latentnet; reference `dev/ref_latentnet_nodecov.R`).

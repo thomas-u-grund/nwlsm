@@ -6,7 +6,7 @@
   \item \textbf{One network at one time.} The model describes one network observed once. There are no dynamic networks, no two-mode (bipartite) networks, and no model for several networks at once.
   \item \textbf{Influence.} The influence model covers one network and one outcome wave with a Gaussian outcome. Not implemented are the hierarchical model for several networks with random coefficients, the susceptibility indicator of Sweet and Adhikari, several outcome waves, and binary or count outcomes.
   \item \textbf{Valued networks.} The families are Poisson, binomial and normal. There is no ordered-category family. Goodness of fit for valued networks goes beyond the distribution of the values only through the structure statistics of a cutoff network.
-  \item \textbf{BIC.} \texttt{estat bic} and \texttt{nwlsmselect} are for binary networks with the Euclidean distance, not for valued networks, the bilinear term or the influence model.
+  \item \textbf{BIC.} \texttt{estat bic} and \texttt{nwlsmselect} are not available for the influence model.
   \item \textbf{Dimensions.} One to ten dimensions, and 2 to 6 latent clusters.
   \item \textbf{Plots.} Compared with \texttt{plot.ergmm()} of \latentnet{}: no pie charts of the membership probabilities, no density plots, no plots of one latent dimension, no 3-D plots, no \texttt{Z.ref} and \texttt{zoom.on}.
   \item \textbf{No replacement for latentnet.} \latentnet{} is the more mature and more widely used program. Use it alongside \nwlsm{} where the result matters.

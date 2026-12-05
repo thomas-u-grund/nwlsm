@@ -18,8 +18,8 @@ program nwlsmselect, rclass
 			exit 198
 		}
 	}
-	if strpos(`"`options'"', "influence(") | strpos(`"`options'"', "bilinear") | strpos(`"`options'"', "family(") {
-		di as error "options influence(), bilinear and family() cannot be used with nwlsmselect (binary networks, Euclidean distance)"
+	if strpos(`"`options'"', "influence(") {
+		di as error "option influence() cannot be used with nwlsmselect"
 		exit 198
 	}
 	local nm : word count `clusters'

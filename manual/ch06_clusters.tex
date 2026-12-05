@@ -6,7 +6,7 @@ The network has 18 actors and 56 directed ties.
 
 \section{The BIC of one model}\label{sec:bic}
 
-\texttt{estat bic} computes the BIC of \latentnet{}'s \texttt{bic.ergmm()} for a binary network with the Euclidean distance, at the minimum Kullback--Leibler positions and effects:
+\texttt{estat bic} computes the BIC of \latentnet{}'s \texttt{bic.ergmm()} for binary and valued networks and for the bilinear model, at the minimum Kullback--Leibler positions and effects:
 \showlog{monks_bic}
 The overall BIC is a sum of parts. The part for the ties given the positions ($Y$) is $-2$ times the log likelihood at the coefficients that maximise it for those positions and effects, plus the number of coefficients times the logarithm of the effective number of observations. \opt{effobs(ties | dyads | actors)} sets that number: the number of ties (the default), the number of dyads or the number of actors. The part for the positions ($Z$) is the normal log likelihood of the positions with the variance estimated from them (without clusters), or the log likelihood of a mixture of \opt{clusters()} spherical normal distributions with a free variance in each cluster, fitted to the positions by the EM algorithm, with the penalty of \latentnet{}. Each random effect adds a part. Smaller is better. As the help of \latentnet{} says, it is not certain that the BIC is appropriate for choosing the dimension or the random effects, or for comparing a clustered with an unclustered model.
 

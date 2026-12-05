@@ -871,14 +871,6 @@ capture program drop _nwlsm_bic
 program _nwlsm_bic, rclass
 	version 14
 	syntax [, EFFobs(string) NOList]
-	if "`e(family)'" != "bernoulli" & "`e(family)'" != "" {
-		di as error "estat bic is available for binary networks (family bernoulli) only"
-		exit 198
-	}
-	if "`e(latent)'" == "bilinear" {
-		di as error "estat bic is not available for the bilinear model"
-		exit 198
-	}
 	if "`e(influence)'" == "yes" {
 		di as error "estat bic is not available for the influence model"
 		exit 198

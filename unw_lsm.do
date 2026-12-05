@@ -58,6 +58,8 @@ capture mata: mata drop LsmPlotDraws()
 capture mata: mata drop LsmPlotDrawStore()
 capture mata: mata drop LsmBic()
 capture mata: mata drop LsmBicFit()
+capture mata: mata drop LsmBicG()
+capture mata: mata drop lsm_condmle_fam()
 capture mata: mata drop lsm_condmle()
 capture mata: mata drop lsm_kmeans()
 capture mata: mata drop lsm_em_vii()
@@ -1519,6 +1521,79 @@ real rowvector lsm_condmle(real matrix y, real scalar dir, real matrix X, real m
 	return((ll, beta'))
 }
 
+// log-likelihood at the maximum over the coefficients (and the dispersion of the normal family) for fixed positions and effects, for the families
+// Bernoulli (fam 0), Poisson (1), binomial (2, trials T) and normal (3); y: n x n, X: stacked covariates (n nc x n), off: n x n offset.
+// Returns (lpY, beta, [dispersion]). Newton with step halving as lsm_condmle(); normal: least squares and the maximum likelihood variance.
+real rowvector lsm_condmle_fam(real matrix y, real scalar dir, real matrix X, real matrix off, real scalar fam, real matrix T)
+{
+	real scalar n, nc, K, i, j, m, k, it, ll, ll1, st, ok, s2
+	real colvector yv, ov, tv, eta, p, beta, g, nb, ho, mu, w
+	real matrix Xd, H
+
+	if (fam == 0) return(lsm_condmle(y, dir, X, off))
+	n = rows(y)
+	nc = rows(X) / n
+	K = nc + 1
+	yv = J(0, 1, .)
+	ov = J(0, 1, .)
+	tv = J(0, 1, .)
+	Xd = J(0, K, .)
+	for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
+		if (i == j | (!dir & j < i) | y[i, j] >= .) continue
+		yv = yv \ y[i, j]
+		ov = ov \ off[i, j]
+		if (fam == 2) tv = tv \ T[i, j]
+		Xd = Xd \ (1, (nc > 0 ? X[i :+ n * (0..(nc - 1)), j]' : J(1, 0, .)))
+	}
+	m = rows(yv)
+	if (fam == 3) {
+		beta = cholinv(cross(Xd, Xd) + 1e-12 * I(K)) * cross(Xd, yv - ov)
+		mu = ov + Xd * beta
+		s2 = sum((yv - mu) :^ 2) / m
+		ll = -0.5 * m * (ln(2 * pi() * s2) + 1)
+		return((ll, beta', s2))
+	}
+	beta = J(K, 1, 0)
+	eta = ov
+	if (fam == 1) ll = sum(yv :* eta - exp(eta) - lngamma(yv :+ 1))
+	else ll = sum(lngamma(tv :+ 1) - lngamma(yv :+ 1) - lngamma(tv - yv :+ 1) + yv :* eta - tv :* (eta :* (eta :> 0) + ln(1 :+ exp(-abs(eta)))))
+	for (it = 1; it <= 200; it++) {
+		if (fam == 1) {
+			mu = exp(eta)
+			g = cross(Xd, yv - mu)
+			w = mu
+		}
+		else {
+			p = 1 :/ (1 :+ exp(-eta))
+			g = cross(Xd, yv - tv :* p)
+			w = tv :* p :* (1 :- p)
+		}
+		H = cross(Xd, w, Xd)
+		ho = cholinv(H + 1e-12 * I(K)) * g
+		st = 1
+		ok = 0
+		for (k = 1; k <= 40; k++) {
+			nb = beta + st * ho
+			eta = ov + Xd * nb
+			if (fam == 1) ll1 = sum(yv :* eta - exp(eta) - lngamma(yv :+ 1))
+			else ll1 = sum(lngamma(tv :+ 1) - lngamma(yv :+ 1) - lngamma(tv - yv :+ 1) + yv :* eta - tv :* (eta :* (eta :> 0) + ln(1 :+ exp(-abs(eta)))))
+			if (ll1 >= ll - 1e-12) {
+				ok = 1
+				break
+			}
+			st = st / 2
+		}
+		if (!ok) break
+		beta = nb
+		if (abs(ll1 - ll) < 1e-12 * (1 + abs(ll))) {
+			ll = ll1
+			break
+		}
+		ll = ll1
+	}
+	return((ll, beta'))
+}
+
 // k-means (Lloyd, nstart random starts from data points); returns the cluster of every row, the centres, the within sums of squares
 void lsm_kmeans(real matrix Z, real scalar G, real scalar nstart, real colvector cl, real matrix C, real colvector wss)
 {
@@ -1624,6 +1699,12 @@ real scalar lsm_em_vii(real matrix Z, real scalar G)
 // number of observations; returns (Y, Z, sender, receiver, sociality, overall, p, lpY, G used)
 real rowvector LsmBic(real matrix y, real scalar dir, real matrix X, real matrix Z, real matrix E, real rowvector act, real scalar G, real scalar eff)
 {
+	return(LsmBicG(y, dir, X, Z, E, act, G, eff, 0, 0, J(0, 0, .)))
+}
+
+// the same for the families (fam 0 to 3, trials T) and the bilinear model (bil = 1: the offset is the inner product z_i'z_j, not minus the distance)
+real rowvector LsmBicG(real matrix y, real scalar dir, real matrix X, real matrix Z, real matrix E, real rowvector act, real scalar G, real scalar eff, real scalar fam, real scalar bil, real matrix T)
+{
 	real scalar n, d, i, j, p, lpY, Gs, llk, s2, bY, bZ, t
 	real matrix off
 	real rowvector out, r
@@ -1633,14 +1714,14 @@ real rowvector LsmBic(real matrix y, real scalar dir, real matrix X, real matrix
 	off = J(n, n, 0)
 	for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
 		if (i == j) continue
-		off[i, j] = -sqrt(sum((Z[i, .] - Z[j, .]) :^ 2))
+		off[i, j] = (bil ? sum(Z[i, .] :* Z[j, .]) : -sqrt(sum((Z[i, .] - Z[j, .]) :^ 2)))
 		if (act[1]) off[i, j] = off[i, j] + E[i, 1]
 		if (act[2]) off[i, j] = off[i, j] + E[j, 2]
 		if (act[3]) off[i, j] = off[i, j] + E[i, 3] + E[j, 3]
 	}
-	r = lsm_condmle(y, dir, X, off)
+	r = lsm_condmle_fam(y, dir, X, off, fam, T)
 	lpY = r[1]
-	p = cols(r) - 1
+	p = cols(r) - 1 - (fam == 3)
 	bY = -2 * lpY + p * ln(eff)
 	Gs = G
 	if (G > 0) {
@@ -1667,18 +1748,19 @@ real rowvector LsmBic(real matrix y, real scalar dir, real matrix X, real matrix
 // BIC of the last fit (positions: the MKL positions; effects E: n x 3 as e(mkl_effects)); eff: effective number of observations (0: the number of ties)
 real rowvector LsmBicFit(real matrix E, real scalar G, real scalar eff)
 {
-	external __nwlsm_gY, __nwlsm_gX, __nwlsm_gm, __nwlsm_MZ
+	external __nwlsm_gY, __nwlsm_gX, __nwlsm_gT, __nwlsm_gm, __nwlsm_MZ
 	real matrix y, A
-	real scalar dir, n
+	real scalar dir, n, fam
 
 	y = __nwlsm_gY
 	n = rows(y)
 	dir = __nwlsm_gm[1]
+	fam = __nwlsm_gm[7]
 	if (eff <= 0) {
-		A = (y :== 1) :* (J(n, n, 1) - I(n))
+		A = (fam == 0 ? (y :== 1) : ((y :!= 0) :* (y :< .))) :* (J(n, n, 1) - I(n))
 		eff = (dir ? sum(A) : sum(lowertriangle(A, 0)))
 	}
-	return((LsmBic(y, dir, __nwlsm_gX, __nwlsm_MZ, E, __nwlsm_gm[3..5], G, eff), eff))
+	return((LsmBicG(y, dir, __nwlsm_gX, __nwlsm_MZ, E, __nwlsm_gm[3..5], G, eff, fam, __nwlsm_gm[6], __nwlsm_gT), eff))
 }
 
 end

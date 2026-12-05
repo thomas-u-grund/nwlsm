@@ -120,15 +120,16 @@ estat bic, nolist
 assert abs(r(effobs) - 182) < 1e-9
 capture estat bic, effobs(zzz)
 assert _rc == 198
-quietly nwlsm net_bicclu45, dim(2) bilinear seed(5)
-capture estat bic
-assert _rc == 198
 capture nwlsmselect net_bicclu45, clusters(1 2)
 assert _rc == 198
 capture nwlsmselect net_bicclu45, clusters(2)
 assert _rc == 198
+* valued networks and the bilinear model have a BIC too (cscripts/test_nwlsm_bic_fam.do)
+quietly nwlsm net_bicclu45, dim(2) bilinear seed(5)
+quietly estat bic, nolist
+assert r(bic) < .
 quietly nwlsm net_bicclu45, dim(2) family(poisson) seed(5)
-capture estat bic
-assert _rc == 198
+quietly estat bic, nolist
+assert r(bic) < .
 if $LSM_OK display "PASS test_nwlsm_bic: BIC components equal latentnet's, fits close, ranking over the clusters"
 else exit 9
