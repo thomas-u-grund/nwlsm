@@ -1,8 +1,16 @@
 # Changelog
 
-## [Unreleased]
+## [1.1.0] - 2026-12-06
+
+Minor release: two new commands (`nwame`, `nwlsmhier`), maximum likelihood fits, node covariate effects, two-mode networks, cross-validation and further model-selection and fit statistics. Plugin protocol 8: the Linux and Windows plugins are rebuilt by CI.
+
+### Results that change
+
+None. Every call that worked in 1.0.8 gives the same results; all additions are new commands or options. The core requirement stays 3.26.0.
 
 ### Added
+
+- **Dialogs:** `nwame.dlg` and `nwlsmhier.dlg`, opened by two buttons ("Other models of the package") in the `nwlsm` dialog. Manual: new chapter on `nwame` and a section on `nwlsmhier`.
 
 - **`nwlsmhier`:** hierarchical latent space model for social influence in several networks (coefficients of the outcome equation hierarchical across networks, partial pooling); no counterpart in R. Tests: `test_nwlsm_hier_unit` (exact grid posterior of the hierarchical step) and `test_nwlsm_hier` (simulation recovery, shrinkage).
 - **`nwame`:** the additive and multiplicative effects model of the R package amen (`ame()`): sender and receiver effects, asymmetric multiplicative effects u_i'v_j, within-dyad correlation rho; families normal, tobit, binary (probit), ordinal, censored binary, fixed rank nomination and row rank likelihood; missing dyads. A new native Gibbs sampler (`native/ame.h`, plugin command 30, **plugin protocol 8**: Linux and Windows plugins need the CI rebuild). Test `test_nwlsm_ame`: posterior means and standard deviations of coefficients and variance parameters equal `amen::ame()` within Monte Carlo error for eight cases (nrm, nrm with r(2), bin, bin with r(1), ord, cbin, frn, rrl) and for symmetric networks (`symmetric`) and replicated networks (several networks listed, `tvedgecov()`) in `test_nwlsm_ame_sym_rep`. `nwame` also has a Poisson family (`family(poi)`; no counterpart in R: checked against the exact grid posterior of a five-actor network and by recovery, `test_nwlsm_ame_poisson`). Dialogs `nwame.dlg` and `nwlsmhier.dlg`; manual chapter 15 and a section on `nwlsmhier` in the influence chapter.

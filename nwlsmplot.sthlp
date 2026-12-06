@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.0.8  01dec2026 author: Thomas Grund}{...}
+{* *! version 1.1.0  06dec2026 author: Thomas Grund}{...}
 
 
 {title:Title}
@@ -92,4 +92,4 @@ See {help nwlsm##plugin:compiled plugin and Mata library}, {help nwlsm##manual:m
 {psee}{help nwlsm}, {help nwplot}{p_end}
 
 {hline}
-{pstd}{it:nwlsm version 1.0.8, 1 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwlsm version 1.1.0, 6 December 2026}{p_end}{* nwversion}

@@ -7,7 +7,7 @@ OK ok1, label("OK")
 CANCEL can1, label("Cancel")
 SUBMIT sub1, label("Submit")
 RESET res1
-POSITION 10 10 600 918
+POSITION 10 10 600 972
 
 SCRIPT PREINIT
 BEGIN
@@ -97,6 +97,9 @@ BEGIN
   BUTTON bt_est 20 846 180 ., label("Postestimation (estat)...") onpush(script openestat)
   BUTTON bt_plot 210 846 180 ., label("Plot of the positions...") onpush(script openplot)
   BUTTON bt_sel 400 846 180 ., label("Number of clusters (BIC)...") onpush(script openselect)
+  GROUPBOX gb_oth 10 886 580 54, label("Other models of the package")
+  BUTTON bt_ame 20 906 280 ., label("Additive and multiplicative effects (nwame)...") onpush(script opename)
+  BUTTON bt_hier 310 906 270 ., label("Influence in several networks (nwlsmhier)...") onpush(script openhier)
 END
 
 LIST l_fam
@@ -169,6 +172,16 @@ END
 SCRIPT openselect
 BEGIN
 	view dialog nwlsmselect
+END
+
+SCRIPT opename
+BEGIN
+	view dialog nwame
+END
+
+SCRIPT openhier
+BEGIN
+	view dialog nwlsmhier
 END
 
 PROGRAM command
