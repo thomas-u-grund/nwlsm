@@ -48,4 +48,11 @@ capture estat gof
 assert _rc == 198
 estat positions
 estat predict, generate(mle_p)
+* no optimiser message in the output of a fit
+tempfile mlelog
+quietly log using "`mlelog'", text replace name(mlelog)
+nwlsm mn_und, mle dim(2) seed(1)
+quietly log close mlelog
+mata: st_local("__hess", strofreal(any(strpos(cat("`mlelog'"), "Hessian"))))
+assert `__hess' == 0
 display "PASS test_nwlsm_mle"

@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.1] - 2026-12-06
+
+Patch release: two fixes. No result of a call that worked changes.
+
+### Fixed
+
+- **`nwlsmselect, cv()` with node variables:** with `absdiff()`, `nodecov()` and the other node variable options, the cross-validation stopped with "variable ... has missing values" because the held-out networks lost the node names of the original and the variables were matched to the wrong actors. They now keep the node names. Test `test_nwlsm_cv`.
+- **`nwlsm, mle`:** the line "Hessian is not negative semidefinite" is no longer printed above the table of a fit; errors are still shown. Test `test_nwlsm_mle`.
+
 ## [1.1.0] - 2026-12-06
 
 Minor release: two new commands (`nwame`, `nwlsmhier`), maximum likelihood fits, node covariate effects, two-mode networks, cross-validation and further model-selection and fit statistics. Plugin protocol 8: the Linux and Windows plugins are rebuilt by CI.

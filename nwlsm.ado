@@ -1,4 +1,4 @@
-*! version 1.1.0  06dec2026 nwlsm
+*! version 1.1.1  06dec2026 nwlsm
 * Copyright (C) 2026 Thomas U. Grund
 * This file is part of nwlsm, a Stata package for latent space models for networks. It follows the latent space model of
 * Hoff, Raftery and Handcock (2002) as implemented in the R package latentnet (Krivitsky and Handcock) and is written independently.
@@ -435,8 +435,10 @@ program nwlsm, eclass
 			error 198
 		}
 		tempname MB MV MP MZ
-		capture noisily mata: LsmMle(__nwlsm_y, `__dir', __nwlsm_X, `dim', `=("`randomstart'" != "")', `__seed', `__fam', __nwlsm_tr, `=("`bilinear'" != "")')
+		// quietly: the optimiser prints a message about its Hessian even for converged fits; an error is shown by running the call again
+		capture quietly mata: LsmMle(__nwlsm_y, `__dir', __nwlsm_X, `dim', `=("`randomstart'" != "")', `__seed', `__fam', __nwlsm_tr, `=("`bilinear'" != "")')
 		local __rc = _rc
+		if `__rc' capture noisily mata: LsmMle(__nwlsm_y, `__dir', __nwlsm_X, `dim', `=("`randomstart'" != "")', `__seed', `__fam', __nwlsm_tr, `=("`bilinear'" != "")')
 		mata: st_local("__ny", strofreal(sum((__nwlsm_y :< .) :* (J(`nodes', `nodes', 1) - I(`nodes')))))
 		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_pr
 		if `__rc' exit `__rc'
@@ -550,7 +552,7 @@ program nwlsm, eclass
 	matrix colnames `VT' = mean sd mcse lower95 upper95
 	ereturn post `B' `V', obs(`__ny')
 	ereturn local cmd "nwlsm"
-	ereturn local version "1.1.0"
+	ereturn local version "1.1.1"
 	ereturn local estat_cmd "nwlsm_estat"
 	ereturn local title "`=cond(`__io', "Latent space model for social influence", "Latent space model")' (`=cond("`bilinear'" != "", "bilinear", "Euclidean distance")'; `__famname' family), posterior by MCMC"
 	ereturn local latent = cond("`bilinear'" != "", "bilinear", "euclidean")
