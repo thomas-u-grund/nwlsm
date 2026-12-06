@@ -47,4 +47,5 @@ The sampler is checked against the exact posterior of a normal hierarchical mode
 
 {pstd}Thomas U. Grund, RWTH Aachen University. Part of the {help nwlsm} package.{p_end}
 
+{hline}
 {pstd}{it:nwlsm version 1.0.8, 1 December 2026}{p_end}{* nwversion}

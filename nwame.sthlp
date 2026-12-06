@@ -95,4 +95,5 @@ Run enough scans: a binary network of 30 actors takes about a second per thousan
 
 {pstd}Thomas U. Grund, RWTH Aachen University. Part of the {help nwlsm} package.{p_end}
 
+{hline}
 {pstd}{it:nwlsm version 1.0.8, 1 December 2026}{p_end}{* nwversion}
