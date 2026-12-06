@@ -56,6 +56,15 @@ capture nwlsmselect clu, clusters(0 2) cv(1)
 assert _rc == 198
 capture nwlsmselect clu, clusters(0 2) cv(60)
 assert _rc == 198
+* a node variable in the model: the held-out networks keep the node names of the original, so the variable is matched to the same actors
+preserve
+clear
+set obs 45
+generate double xcv = mod(_n, 5)
+nwlsmselect clu, clusters(0 2) absdiff(xcv) cv(3) nsample(300) burnin(300) pilot(2) plen(50) seed(1) nolist
+matrix CV = r(cv)
+assert rowsof(CV) == 2 & CV[1, 2] > 0.6
+restore
 * no helper networks are left behind
 nwsummarize
 display "PASS test_nwlsm_cv"

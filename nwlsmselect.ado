@@ -88,6 +88,8 @@ program nwlsmselect, rclass
 			exit 198
 		}
 		local cvdir = ("`directed'" == "true")
+		// the held-out network gets the node names of the original, so that node variables are matched to the same actors
+		mata: __nwlsm_cvnm = `netobj'->get_nodenames()
 		mata: st_local("cvvalued", strofreal(any((st_matrix("`CA'") :!= 0) :* (st_matrix("`CA'") :!= 1) :* (st_matrix("`CA'") :< .))))
 		local fam 0
 		if strpos(lower(`"`options'"'), "family(") local fam = !regexm(lower(`"`options'"'), "family\( *(bernoulli|binary) *\)")
@@ -106,7 +108,7 @@ program nwlsmselect, rclass
 						gen double __cv`j' = .
 					}
 					mata: st_store(., ., st_matrix("__nwlsm_cvB"))
-					nwset __cv*, name(__nwlsm_cvnet) `=cond(`cvdir', "directed", "undirected")' `=cond(`fam' | `cvvalued', "valued", "")'
+					nwset __cv*, name(__nwlsm_cvnet) nodenames(__nwlsm_cvnm) `=cond(`cvdir', "directed", "undirected")' `=cond(`fam' | `cvvalued', "valued", "")'
 				}
 				restore
 				if `g' == 0 quietly nwlsm __nwlsm_cvnet, `options'
@@ -122,7 +124,7 @@ program nwlsmselect, rclass
 			}
 		}
 		capture matrix drop __nwlsm_cvM __nwlsm_cvB
-		capture mata: mata drop __nwlsm_cvA __nwlsm_cvF __nwlsm_cvP
+		capture mata: mata drop __nwlsm_cvA __nwlsm_cvF __nwlsm_cvP __nwlsm_cvnm
 		if `fam' | `cvvalued' matrix colnames `CVT' = clusters rmse corr mae dyads
 		else matrix colnames `CVT' = clusters auc logloss brier dyads
 		if "`nolist'" == "" {
