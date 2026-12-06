@@ -80,7 +80,7 @@ BEGIN
   TEXT tx_ch2 20 582 560 ., label("Several chains run in parallel threads; the draws are divided between the chains.")
   GROUPBOX gb_out 10 624 580 84, label("Save")
   TEXT tx_sd 20 646 190 ., label("Draws to a data set (.dta):")
-  FILE fi_sd 210 618 360 ., save label("Browse...") filter("Stata data (*.dta)|*.dta|All (*.*)|*.*") nomem
+  FILE fi_sd 210 646 360 ., save label("Browse...") filter("Stata data (*.dta)|*.dta|All (*.*)|*.*") nomem
   GROUPBOX gb_inf 10 714 580 106, label("Social influence on an outcome (optional; Sweet and Adhikari 2020)")
   TEXT tx_inf 20 734 260 ., label("Outcome, lagged outcome, other regressors:")
   VARLIST vl_inf 290 734 290 ., nomem
