@@ -2,7 +2,7 @@
 mata:
 void lsmt_cmp(real matrix A, real matrix B, string scalar what, real scalar tol, real scalar skip)
 {
-	real scalar k, z, r, m1, m2, s1, s2, e1, e2, ks, ksl
+	real scalar k, z, r, m1, m2, s1, s2, e1, e2, ks, ksl, sdl
 	real rowvector m
 
 	if (cols(A) != cols(B)) _error(3200, "different number of columns in " + what)
@@ -25,7 +25,9 @@ void lsmt_cmp(real matrix A, real matrix B, string scalar what, real scalar tol,
 		ksl = max((0.06, 2.0 * sqrt(e1^2 / s1^2 + e2^2 / s2^2)))
 		printf("   Kolmogorov-Smirnov distance of the draws: %5.3f (limit %5.3f)\n", ks, ksl)
 		if (ks > ksl) _error(9, "distribution differs: " + what + " " + strofreal(k))
-		if (s1 / s2 > 1.25 | s1 / s2 < 0.8) _error(9, "sd differs: " + what + " " + strofreal(k))
+		// the standard deviation of autocorrelated draws is itself uncertain: relative error about sqrt(1 / (2 ESS)) for each set
+		sdl = max((0.25, 2.5 * sqrt(0.5 * e1^2 / s1^2 + 0.5 * e2^2 / s2^2)))
+		if (abs(s1 / s2 - 1) > sdl) _error(9, "sd differs: " + what + " " + strofreal(k))
 	}
 }
 real scalar lsmt_ks(real colvector x, real colvector y)

@@ -46,6 +46,8 @@ run("tob0", Yt, "tob", 0)
 }
 
 # ---- symmetric networks and replicated networks (ame_rep) ----
+# Note: ame_rep() (amen 1.4.5) passes the n x T matrix of the out-degrees (odobs) to the cell updates of the families cbin and frn, which index it by row: the out-degrees of the first network are used for all networks.
+# The replicated cases of cbin and frn therefore have rows with exactly odmax ties in every network (then the out-degrees do not matter).
 if (length(args) > 0 && args[1] %in% c("sym", "rep1", "rep2", "rep3", "repord", "repx")) {
   Tn <- 3
   sym2 <- function(M) { M[lower.tri(M)] <- t(M)[lower.tri(M)]; M }
@@ -89,11 +91,11 @@ if (length(args) > 0 && args[1] %in% c("sym", "rep1", "rep2", "rep3", "repord", 
       Zl <- ZZ(0, 0, .3); qs <- quantile(unlist(lapply(Zl, function(z) z[row(z) != col(z)])), c(.35, .7, .9)); Yo_ <- arr(function(t) { z <- Zl[[t]]; y <- 1 + (z > qs[1]) + (z > qs[2]) + (z > qs[3]); diag(y) <- NA; y }); runr("repord0", Yo_, "ord", 0)
     }
     if (cases == "rep2" || which == "frn") {
-      Zl <- ZZ(0, -1, .2); Yf_ <- arr(function(t) { Zf <- Zl[[t]]; y <- matrix(0, n, n); for (i in 1:n) { zi <- Zf[i, ]; zi[i] <- -Inf; top <- order(-zi)[1:4]; top <- top[zi[top] > 0]; y[i, top] <- rank(zi[top]) }; diag(y) <- NA; y }); runr("repfrn0", Yf_, "frn", 0, odmax = 4)
+      Zl <- ZZ(0, -1, .2); Yf_ <- arr(function(t) { Zf <- Zl[[t]]; y <- matrix(0, n, n); for (i in 1:n) { zi <- Zf[i, ]; zi[i] <- -Inf; top <- order(-zi)[1:4]; y[i, top] <- rank(zi[top]) }; diag(y) <- NA; y }); runr("repfrn0", Yf_, "frn", 0, odmax = 4)
     }
     if (cases == "rep3" || which %in% c("cbin", "rrl")) {
       if (cases == "rep3" || which == "cbin") {
-      Zl <- ZZ(0, -1, .2); Yc_ <- arr(function(t) { Zc <- Zl[[t]]; y <- 1 * (Zc > 0); diag(y) <- NA; for (i in 1:n) { j <- which(y[i, ] == 1); if (length(j) > 5) y[i, j[order(-Zc[i, j])][-(1:5)]] <- 0 }; y }); runr("repcbin0", Yc_, "cbin", 0, odmax = 5)
+      Zl <- ZZ(0, -1, .2); Yc_ <- arr(function(t) { Zc <- Zl[[t]]; y <- matrix(0, n, n); for (i in 1:n) { zi <- Zc[i, ]; zi[i] <- -Inf; y[i, order(-zi)[1:5]] <- 1 }; diag(y) <- NA; y }); runr("repcbin0", Yc_, "cbin", 0, odmax = 5)
       }
       if (cases == "rep3" || which == "rrl") {
       Zl <- ZZ(0, 0, .2); Yr_ <- arr(function(t) { Zr <- Zl[[t]]; y <- matrix(0, n, n); for (i in 1:n) { zi <- Zr[i, ]; zi[i] <- -Inf; top <- order(-zi)[1:5]; y[i, top] <- rank(zi[top]) }; diag(y) <- NA; y }); runr("reprrl0", Yr_, "rrl", 0)

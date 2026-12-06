@@ -235,7 +235,6 @@ program nwame, eclass
 	ereturn local family "`fam'"
 	ereturn local covariates "`names'"
 	ereturn local title "Additive and multiplicative effects model (amen), `fam' family"
-	ereturn local estat_cmd "nwame_estat"
 	ereturn local rvar = cond(`rvar', "yes", "no")
 	ereturn scalar N_nodes = `n'
 	ereturn scalar R = `r'

@@ -56,7 +56,7 @@ posterior means and standard deviations of the coefficients and of the variance 
 
 {pstd}
 {it:Replicated networks.} If several networks of the same actors are listed they are fitted jointly (the model of {cmd:ame_rep()}): the sender and receiver effects, the multiplicative effects, the coefficients, the dyad correlation and the error variance are shared, every network has its own latent values.
-Row, column and edge covariates are the same for all networks; {opt tvedgecov()} gives a dyadic covariate for each network. The tobit family is not available. The replicated-networks and the symmetric model reproduce {cmd:ame_rep()} and {cmd:ame(symmetric = TRUE)} up to Monte Carlo error.
+Row, column and edge covariates are the same for all networks; {opt tvedgecov()} gives a dyadic covariate for each network. The tobit family is not available. {cmd:ame_rep()} of {cmd:amen} 1.4.5 uses the out-degrees of the first network for all networks in the families {cmd:cbin} and {cmd:frn}; {cmd:nwame} uses those of each network, so the two differ when the networks have rows with fewer than {opt odmax()} ties. The replicated-networks and the symmetric model reproduce {cmd:ame_rep()} and {cmd:ame(symmetric = TRUE)} up to Monte Carlo error.
 
 {pstd}
 {it:Symmetric networks.} With {opt symmetric} the sender and receiver effects are one node effect and the multiplicative term is u_i' L u_j with a diagonal L; the dyad correlation is held near one during the run, as in {cmd:ame(symmetric = TRUE)}.
