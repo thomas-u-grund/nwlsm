@@ -1,0 +1,37 @@
+. nwlsm zachary_bin, dim(2) seed(12)
+------------------------------------------------------------------------------
+Latent space model (Euclidean distance; bernoulli family), posterior by MCMC
+Network: zachary_bin (34 actors, undirected)       Latent dimensions: 2
+Draws: 4000  burn-in: 10000  interval: 10          Seed: 12
+Posterior mean log likelihood:  -170.681 (sd  7.833)
+------------------------------------------------------------------------------
+                              Mean        Sd   MC s.e.  Lower 95% Upper 95%
+------------------------------------------------------------------------------
+_cons                       1.0209    0.3677    0.0198     0.3384    1.7923
+------------------------------------------------------------------------------
+Variance parameters (posterior):
+sigma2                      4.6948    1.5426    0.0720     2.3397    8.3082
+------------------------------------------------------------------------------
+Acceptance rate of the latent positions: 0.233
+Positions: minimum Kullback-Leibler estimate e(Z) (also estat positions); mean of the
+draws aligned to it e(Zmean); posterior mean distances e(D); posterior mean tie
+probabilities e(P). Positions are identified up to rotation, reflection and translation
+only.
+
+. estat gof, gof(amen) nsim(100) seed(1)
+
+Goodness of fit: summary statistics of the R package amen (100 networks simulated from
+  the posterior)
+------------------------------------------------------------------
+   Statistic |  Observed       Min      Mean       Max  MC p-value
+-------------+----------------------------------------------------
+  sd_rowmean |    0.1175    0.0434    0.0718    0.0975        0.00
+  sd_colmean |    0.1175    0.0434    0.0718    0.0975        0.00
+    dyad_dep |    1.0000    1.0000    1.0000    1.0000        1.00
+   cycle_dep |    0.0151   -0.0043    0.0406    0.1099        0.34
+   trans_dep |    0.0151   -0.0043    0.0406    0.1099        0.34
+------------------------------------------------------------------
+Each simulated network is drawn from the model at one of 100 posterior draws (evenly
+spaced over the stored draws). MC p-value: 2 min(P(simulated <= observed), P(simulated
+>= observed)), at most 1, as in latentnet. Missing dyads of the observed network count
+as no tie.

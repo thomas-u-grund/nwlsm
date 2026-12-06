@@ -12,6 +12,10 @@ The tables give all options of \texttt{nwlsm}, grouped by what they control. The
 \opt{sender}, \opt{receiver} & Random sender and receiver effect for every actor (directed networks). \\
 \opt{sociality} & Random sociality effect for every actor, added to both ends of a tie (undirected and directed networks). In an undirected network it cannot be combined with \opt{sender} or \opt{receiver}. \\
 \opt{sendervar(\#)}, \opt{senderdf(\#)} & Scale (default 1) and degrees of freedom (default 3) of the prior of the sender variance; likewise \opt{receivervar()}, \opt{receiverdf()}, \opt{socialityvar()}, \opt{socialitydf()}. \\
+\opt{betavar(\#)} & Prior variance of the intercept (default 9); for a covariate it is divided by the mean square of the covariate over the dyads, as in \latentnet{}'s \texttt{beta.var}. \\
+\opt{zvar(\#)}, \opt{zdf(\#)} & Scale and degrees of freedom of the scaled inverse chi-squared prior of the variance of the positions; defaults $0.125\,n^{2/d}$ and $\sqrt n$ (\latentnet{}'s \texttt{Z.var} and \texttt{Z.var.df}). \\
+\opt{nodecov(varlist)}, \opt{nodeocov(varlist)}, \opt{nodeicov(varlist)}, \opt{nodematch(varlist)} & Node variable effects $x_i+x_j$, $x_i$ of the sender, $x_j$ of the receiver, and the indicator $x_i=x_j$ (Section~\ref{sec:nodeeff}). \\
+\opt{mle} & Maximum likelihood fit without priors and without a posterior sample (Section~\ref{sec:mle}). \\
 \opt{bilinear} & Bilinear (inner-product) latent term instead of the distance. \\
 \opt{clusters(\#)} & Number of latent clusters, 2 to 6; default none. \\
 \opt{family(name)} & \texttt{bernoulli} (default), \texttt{poisson}, \texttt{binomial} or \texttt{normal} (alias \texttt{gaussian}). \\
@@ -23,6 +27,18 @@ The tables give all options of \texttt{nwlsm}, grouped by what they control. The
 \opt{obvar(\#)}, \opt{osigma(a b)} & Influence model: prior variance of the outcome coefficients (default 100); inverse-gamma prior of the error variance (default 0.01 0.01). \\
 \bottomrule
 \end{longtable}
+
+\section{Priors of the coefficients and of the positions}\label{sec:priors}
+
+\opt{betavar(\#)} is the prior variance of the intercept (default 9); for a covariate it is divided by the mean square of the covariate over the dyads, so that a covariate on a large scale gets a correspondingly tighter prior, as in \latentnet{}'s \texttt{beta.var}. The prior mean of the coefficients is 0 and cannot be changed. \opt{zvar(\#)} and \opt{zdf(\#)} are the scale and the degrees of freedom of the scaled inverse chi-squared prior of the variance of the positions, with the defaults $0.125\,n^{2/d}$ and $\sqrt n$ for $n$ actors in $d$ dimensions. A tighter prior on the coefficient and a prior that favours a small variance of the positions pull the fit toward a model with weaker covariate effects and positions closer together. On the karate club with \opt{betavar(4)}, \opt{zvar(0.5)} and \opt{zdf(10)}:
+\showlog{feat_prior}
+The intercept is 0.19 with a posterior standard deviation of 0.51 and the variance of the positions is 1.96, whereas the default priors give an intercept of 1.02 and a variance of 4.69 with the same seed: the prior on the variance of the positions is centred on a smaller value than the default, and the intercept absorbs the difference. Without these options the priors are the defaults.
+
+\section{Maximum likelihood}\label{sec:mle}
+
+\opt{mle} maximises the log likelihood of the observed dyads over the coefficients and the positions, without priors and without a posterior sample (\latentnet{}'s \texttt{tofit = "mle"}). It uses a quasi-Newton algorithm from the classical scaling start, or from a random start with \opt{randomstart}; it works for all families and for the bilinear model. It is a fast alternative to the posterior for large networks and a check of the Bayesian fit, not a replacement: the likelihood has many local optima, the positions are identified only up to rotation, reflection and translation, there are no standard errors (\texttt{e(V)} is zero), and the coefficients are not finite when the positions can separate the network perfectly. \opt{mle} cannot be combined with \opt{sender}, \opt{receiver}, \opt{sociality}, \opt{clusters()} or \opt{influence()}; afterwards only \texttt{estat positions}, \texttt{estat predict} and \texttt{estat impute} are available. The fit stores \texttt{e(ll)}, \texttt{e(converged)}, \texttt{e(iterations)}, \texttt{e(Z)} and \texttt{e(P)}. On the Lazega friendship network:
+\showlog{feat_mle}
+The first line of the output is a message of the optimiser that is printed for converged fits too. The maximised log likelihood is $-1476.7$ with the intercept 0.27 (conditional on the positions); a posterior mean log likelihood is lower than the maximum because it is averaged over the posterior and not maximised (Chapter~\ref{ch:compare}). Check \texttt{e(converged)}: a fit that did not converge (a message and \texttt{converged: no}) should be repeated from another start.
 
 \section{Sampler options}
 

@@ -14,7 +14,7 @@ A latent space is a summary of the network, not a measurement of anything. The p
 
 \section{Installation and requirements}\label{sec:install}
 
-\nwlsm{} is a separate package that builds on the core package \texttt{nwcommands}. It requires nwcommands (core), version 3.29.0 or later, and Stata 17 or later; Stata/BE is enough. No R and no other software is needed. The Mata libraries of the packages are built with Stata 17, the oldest version tested; Stata 16 and older are untested. Install the core first, then \nwlsm{}:
+\nwlsm{} is a separate package that builds on the core package \texttt{nwcommands}. It requires nwcommands (core), version 3.26.0 or later, and Stata 17 or later; Stata/BE is enough. No R and no other software is needed. The Mata libraries of the packages are built with Stata 17, the oldest version tested; Stata 16 and older are untested. Install the core first, then \nwlsm{}:
 
 \begin{lstlisting}
 . net install nwcommands, from(https://nwcommands.org/net/) replace
@@ -36,6 +36,6 @@ The output shows the release and, in \texttt{r(version)}, the string to quote wh
 
 \section{How this manual is organised}
 
-Chapter~\ref{ch:model} states the model and what the sampler does, Chapter~\ref{ch:start} the data and the syntax, and Chapter~\ref{ch:options} the options. Chapters~\ref{ch:effects} to~\ref{ch:influence} are worked examples for the covariates and random effects, the latent clusters, valued networks and the influence model. Chapters~\ref{ch:postest} to~\ref{ch:compare} cover post-estimation, diagnostics, plots and the comparison of models, Chapter~\ref{ch:validation} the validation against \latentnet{} and Chapter~\ref{ch:limits} the limits. The complete reference is the help files: \texttt{help nwlsm}, \texttt{help nwlsmselect} and \texttt{help nwlsmplot}.
+Chapter~\ref{ch:model} states the model and what the sampler does, Chapter~\ref{ch:start} the data and the syntax, and Chapter~\ref{ch:options} the options. Chapters~\ref{ch:effects} to~\ref{ch:influence} are worked examples for the covariates and random effects, the latent clusters, valued networks and the influence model. Chapters~\ref{ch:postest} to~\ref{ch:compare} cover post-estimation, diagnostics, plots and the comparison of models, Chapter~\ref{ch:validation} the validation against \latentnet{}, Chapter~\ref{ch:ame} the command \texttt{nwame} for additive and multiplicative effects models and Chapter~\ref{ch:limits} the limits. The complete reference is the help files: \texttt{help nwlsm}, \texttt{help nwlsmselect}, \texttt{help nwlsmplot}, \texttt{help nwame} and \texttt{help nwlsmhier}.
 
 All listings are real output of the program (version~\pkgversion{}, with version 3.33.0 of the core, under Stata 17 on macOS). The commands carry a seed, so that every listing can be reproduced. The data sets are loaded with \texttt{nwwebuse} from the website of the package family: Zachary's karate club~\cite{zachary1977}, Sampson's monastery~\cite{sampson1969} and the Lazega law firm~\cite{lazega2001}. The influence example uses simulated data, made in the do-file of the example.

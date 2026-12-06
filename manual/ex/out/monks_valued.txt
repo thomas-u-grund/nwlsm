@@ -13,6 +13,8 @@
    Density:  .288
    Mean outdegree:  4.89
    Temporal: false
+   (valued network: edges and density count every tie with a non-zero value; minimum and
+   maximum are tie values)
 
 . nwlsm samplike, family(binomial) trials(3) dim(2) clusters(3) seed(12)
 ------------------------------------------------------------------------------
@@ -111,8 +113,8 @@ Posterior predictive check: observed values against the posterior mean expected 
        6          30         0.3562         0.2667
        7          31         0.5343         0.7742
        8          30         0.8922         0.3667
-       9          31         1.2533         1.1935
-      10          31         1.8752         2.4839
+       9          31         1.2533         1.2581
+      10          31         1.8752         2.4194
 --------------------------------------------------
 Observed dyads:    306  RMSE:  0.6884  correlation: 0.7241  MAE:  0.4619
 Dyads are sorted by their posterior mean prediction and cut into 10 groups of about

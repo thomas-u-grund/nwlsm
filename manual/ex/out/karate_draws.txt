@@ -9,7 +9,7 @@
 
 Contains data from draws_karate.dta
  Observations:           500
-    Variables:             3                  21 Nov 2026 07:59
+    Variables:             3                  6 Dec 2026 15:17
 Sorted by:
 
 . summarize beta_cons loglik, separator(0)

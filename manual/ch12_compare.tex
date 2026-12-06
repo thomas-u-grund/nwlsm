@@ -12,6 +12,12 @@ For a binary or valued network or the bilinear model, \texttt{estat bic} gives t
 \showlog{compare_select}
 The BIC prefers two clusters, 6.9 points ahead of three and 14.9 ahead of no clusters. A difference of 6.9 is not a large one, and Chapter~\ref{ch:clusters} shows how to look at the parts of the BIC and at the clusters themselves. \latentnet{} itself warns that the BIC is not certain to be appropriate for choosing the dimension, the random effects, or between clustered and unclustered models. Use it as a guide and check the clusters against what is known from outside the model, as in Chapter~\ref{ch:clusters}.
 
+\section{Cross-validation of held-out dyads}\label{sec:cv}
+
+\texttt{nwlsmselect, cv(\#)} adds a k-fold cross-validation to the table of the BIC. The observed dyads are cut at random into \# folds (2 to 50; \opt{cvseed()} sets the folds). Each fold is hidden in turn, its dyads are treated as missing and left out of the likelihood, the model is fitted to the rest, and the posterior mean tie probability (for valued networks the expected value) of the hidden dyads is compared with what was observed. The scores pool all held-out dyads: the AUC, the mean log loss and the Brier score, and for valued networks the root mean square error, the correlation and the mean absolute error; they are stored in \texttt{r(cv)}. The cross-validation answers a different question from the BIC: how well the model predicts ties that it has not seen. It needs as many fits as there are folds for every number of clusters, so it takes longer. For the friendship network of the Lazega lawyers:
+\showlog{feat_cv}
+The BIC prefers two clusters by 14.9 points, but the held-out dyads are predicted equally well with and without clusters (AUC 0.698 and 0.699, log loss 0.333 for both): the clusters describe the fitted network, they do not improve the prediction of unseen ties. Cross-validation is not available for two-mode networks.
+
 \section{Dimensions and other choices}
 
 \nwlsm{} has no criterion for the number of dimensions. The goodness of fit (Chapter~\ref{ch:diagnostics}) shows whether a model reproduces the degrees and the distances of the network; \texttt{estat ppcheck} gives the Brier score, the AUC and the log loss of the posterior mean predictions; and the posterior mean log likelihoods give a descriptive comparison. These are in-sample measures.

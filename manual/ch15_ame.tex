@@ -4,7 +4,11 @@
 
 \texttt{nwame} fits the additive and multiplicative effects (AME) model of Hoff~\cite{hoff2005,hoff2015} and Hoff, Fosdick, Volfovsky and Stovel~\cite{hoff2013}, the model of the function \texttt{ame()} of the R package \texttt{amen}~\cite{amenpkg}. It is a second model of ties in the package, next to the latent space model of Chapter~\ref{ch:model}: it describes the same kind of data (a network of one set of actors, binary or valued), but through a latent value $z_{ij}$ for every dyad instead of a distance,
 \begin{equation}
-z_{ij}=\mathbf x_{ij}'\boldsymbol\beta+a_i+b_j+\mathbf u_i'\mathbf v_j+\varepsilon_{ij},\qquad (a_i,b_i)\sim N(\mathbf 0,\Sigma_{ab}),\quad(\mathbf u_i,\mathbf v_i)\sim N(\mathbf 0,\Sigma_{uv}),\quad \begin{pmatrix}\varepsilon_{ij}\\\varepsilon_{ji}\end{pmatrix}\sim N\!\left(\mathbf 0,\sigma^2\begin{pmatrix}1&\rho\\\rho&1\end{pmatrix}\right).
+z_{ij}=\mathbf x_{ij}'\boldsymbol\beta+a_i+b_j+\mathbf u_i'\mathbf v_j+\varepsilon_{ij},
+\end{equation}
+with $(a_i,b_i)\sim N(\mathbf 0,\Sigma_{ab})$, $(\mathbf u_i,\mathbf v_i)\sim N(\mathbf 0,\Sigma_{uv})$ and, within a dyad,
+\begin{equation}
+\begin{pmatrix}\varepsilon_{ij}\\\varepsilon_{ji}\end{pmatrix}\sim N\!\left(\mathbf 0,\sigma^2\begin{pmatrix}1&\rho\\\rho&1\end{pmatrix}\right).
 \end{equation}
 The sender effects $a_i$ and the receiver effects $b_i$ capture the variation in out-degree and in-degree and, through their covariance $\Sigma_{ab}$, whether those who send much also receive much. The correlation $\rho$ of the two errors of a dyad is reciprocity that is not explained by the rest of the model. The product $\mathbf u_i'\mathbf v_j$ of vectors with \opt{r()} elements captures transitivity and stochastic equivalence (actors with similar tie patterns); it is not symmetric, so it also allows structure that goes in one direction. With \opt{r(0)} there is no multiplicative term. The observed network is a function of the latent values; the families (\opt{family()}) differ in that function:
 

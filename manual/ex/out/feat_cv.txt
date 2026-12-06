@@ -1,0 +1,22 @@
+. nwlsmselect lazega_fr, clusters(0 2) absdiff(seniority) seed(12) cv(5)
+
+Selection of the number of latent clusters by BIC (as latentnet's bic.ergmm), network
+  lazega_fr
+------------------------------------------------------------------------
+  Clusters         BIC     BIC (Y)     BIC (Z) Mean loglik   BIC - min
+------------------------------------------------------------------------
+         2    3446.369    3023.501     422.869   -1549.918       0.000  <- best
+         0    3461.241    3015.589     445.652   -1548.046      14.872
+------------------------------------------------------------------------
+Sorted by BIC, smaller is better; 0 clusters is the model without clusters. The BIC
+compares fits to the same network with the same options.
+
+5-fold cross-validation of held-out dyads, network lazega_fr
+--------------------------------------------------------------
+  Clusters          AUC     Log loss        Brier      Dyads
+--------------------------------------------------------------
+         0       0.6989       0.3327       0.0976       4970
+         2       0.6979       0.3328       0.0976       4970
+--------------------------------------------------------------
+Each fold of observed dyads is left out of the fit and predicted from the others. Higher
+AUC, lower log loss, Brier score and RMSE are better.

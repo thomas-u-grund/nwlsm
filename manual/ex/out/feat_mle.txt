@@ -1,0 +1,14 @@
+. nwlsm lazega_fr, dim(2) mle seed(12)
+Hessian is not negative semidefinite
+
+------------------------------------------------------------------------------
+Latent space model (maximum likelihood; Euclidean distance; bernoulli family)
+Network: lazega_fr (71 actors, directed)           Latent dimensions: 2
+Log likelihood:  -1476.712   iterations: 79   converged: yes
+------------------------------------------------------------------------------
+
+     _cons
+y1  0.2721
+------------------------------------------------------------------------------
+No standard errors: the maximum likelihood estimates have no posterior. Coefficients are
+conditional on the positions and are not finite for a network with perfect separation.
