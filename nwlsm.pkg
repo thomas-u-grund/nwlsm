@@ -23,6 +23,8 @@ f nwlsm.dlg
 f nwlsmselect.dlg
 f nwlsmplot.dlg
 f nwlsm_estat.dlg
+f nwame.dlg
+f nwlsmhier.dlg
 f lib/lnwlsm.mlib
 f lib/plugins/macos/lsm_sim_macos.plugin
 f lib/plugins/windows/lsm_sim_windows.plugin

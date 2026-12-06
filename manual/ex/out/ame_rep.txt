@@ -1,0 +1,23 @@
+. nwame ame1 ame2 ame3, family(bin) r(1) rowcov(x) colcov(x) seed(3)
+
+------------------------------------------------------------------------------
+Additive and multiplicative effects model (amen), bin family
+Network: ame1 and 2 more (40 actors)         Multiplicative dimensions: 1
+Draws: 400  (scans 10000, burn-in 500, every 25)           Seed: 3
+------------------------------------------------------------------------------
+Regression coefficients      Mean      Sd      MC s.e.   Lower 95%  Upper 95%
+------------------------------------------------------------------------------
+_cons                         -0.5763   0.1332   0.0041  -0.8232    -0.3065
+x_row                          0.5678   0.1145   0.0078   0.3495     0.7777
+x_col                         -0.0268   0.0755   0.0040  -0.1741     0.1244
+------------------------------------------------------------------------------
+Variance parameters
+var of sender effects (va)     0.4614   0.1166   0.0064   0.2857     0.7638
+cov(sender, receiver) (cab)   -0.0230   0.0621   0.0017  -0.1393     0.1010
+var of receiver effects (vb)   0.2413   0.0636   0.0035   0.1400     0.3908
+within-dyad correlation (rho)   0.4596   0.0417   0.0034   0.3791    0.5379
+------------------------------------------------------------------------------
+Posterior means of the sender and receiver effects: e(APM), e(BPM); of the
+multiplicative term u_i'v_j: e(UVPM); of the simulated network: e(YPM); draws: Mata
+matrix __nwame_dr and the savedraws() file. The multiplicative effects are identified up
+to rotation: use e(UVPM).

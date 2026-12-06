@@ -11,6 +11,9 @@ binary and valued (Poisson, binomial, normal: `family() trials()`) undirected an
 minimum Kullback-Leibler positions, `estat positions | mcmcdiag | clusters | predict | gof | ppcheck | bic`, `nwlsmselect` (number of clusters by BIC as latentnet), `nwlsmplot` and dialogs, validated against latentnet (see `cscripts/`).
 The latent space model for social influence of Sweet and Adhikari (2020) is implemented as an option of the same command: `nwlsm netname, influence(outcome lagged_outcome [covariates]) neighbors(#) weight(invdist|expdist)` fits the tie model and a linear model for an actor-level outcome whose
 regressors include the distance-weighted lagged outcomes of the other actors, jointly by MCMC; `estat influence` summarises the influence effect, the predictions and who exerts influence. Validated by simulation from the exact model and against the linear network autocorrelation model (see `cscripts/`).
+`nwame` fits the additive and multiplicative effects model of the R package amen (`ame()`, `ame_rep()`): sender and receiver effects, multiplicative effects u_i'v_j, within-dyad correlation, the families
+normal, tobit, binary, ordinal, censored binary, fixed rank nomination and row rank likelihood, symmetric networks (`symmetric`) and replicated networks (several networks listed), checked against amen; the Poisson family (`family(poi)`) has no counterpart in R.
+`nwlsmhier` fits the influence model to several networks with a hierarchical layer on the outcome coefficients (no counterpart in R).
 See `dev/DESIGN.md` for the plan.
 
 Reference: Sweet, T. M. and Adhikari, S. 2020. A latent space network model for social influence. Psychometrika 85: 251-274.

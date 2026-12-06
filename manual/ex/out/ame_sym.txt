@@ -1,0 +1,19 @@
+. nwame sym, family(bin) symmetric rowcov(x) seed(3)
+
+------------------------------------------------------------------------------
+Additive and multiplicative effects model (amen), bin family
+Network: sym (40 actors)                     Multiplicative dimensions: 0
+Draws: 400  (scans 10000, burn-in 500, every 25)           Seed: 3
+------------------------------------------------------------------------------
+Regression coefficients      Mean      Sd      MC s.e.   Lower 95%  Upper 95%
+------------------------------------------------------------------------------
+_cons                         -0.6059   0.4090   0.0215  -1.3997     0.2196
+x_node                         1.0353   0.2088   0.0169   0.6771     1.4539
+------------------------------------------------------------------------------
+Variance parameters
+var of node effects (va)       1.6203   0.4815   0.0560   0.8748     2.6158
+------------------------------------------------------------------------------
+Posterior means of the sender and receiver effects: e(APM), e(BPM); of the
+multiplicative term u_i'v_j: e(UVPM); of the simulated network: e(YPM); draws: Mata
+matrix __nwame_dr and the savedraws() file. The multiplicative effects are identified up
+to rotation: use e(UVPM).

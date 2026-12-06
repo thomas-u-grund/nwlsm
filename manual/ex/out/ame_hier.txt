@@ -1,0 +1,39 @@
+. nwlsmhier h1 h2 h3 h4, group(g) influence(y ylag x) neighbors(8) dim(2) nsample(1500) bu
+> rnin(3000) seed(11) hseed(5)
+
+------------------------------------------------------------------------------
+Hierarchical latent space model for social influence  (no counterpart in R)
+Networks: 4                  Draws per network: 1500       Acceptance: 0.750
+------------------------------------------------------------------------------
+Mean over the networks (mu)    Mean      Sd      MC s.e.   Lower 95%  Upper 95%
+cons                           0.5391   0.3248    0.0056   -0.1086     1.1848
+ylag                           0.6196   0.3117    0.0053    0.0002     1.2368
+x                             -0.3720   0.3178    0.0052   -0.9950     0.2758
+influence                      0.6934   0.4231    0.0080   -0.1345     1.5345
+------------------------------------------------------------------------------
+Standard deviation between the networks (tau)
+cons                           0.6029   0.1904    0.0038    0.3543     1.0712
+ylag                           0.6039   0.1895    0.0038    0.3584     1.0921
+x                              0.6033   0.1811    0.0036    0.3631     1.0387
+influence                      0.6854   0.2400    0.0044    0.3869     1.2950
+------------------------------------------------------------------------------
+Coefficients of the networks, partially pooled: e(beta_hier) (posterior sd
+e(beta_hier_sd)); separate fits: e(beta_unpooled).
+
+. matrix list e(beta_unpooled), format(%9.3f)
+
+e(beta_unpooled)[4,4]
+         cons       ylag          x  influence
+r1      0.588      0.625     -0.215      1.031
+r2      0.602      0.602     -0.375      0.186
+r3      0.566      0.653     -0.459      0.421
+r4      0.502      0.563     -0.478      0.892
+
+. matrix list e(beta_hier), format(%9.3f)
+
+e(beta_hier)[4,4]
+         cons       ylag          x  influence
+r1      0.576      0.616     -0.221      0.972
+r2      0.531      0.605     -0.371      0.429
+r3      0.546      0.665     -0.455      0.535
+r4      0.506      0.561     -0.471      0.852

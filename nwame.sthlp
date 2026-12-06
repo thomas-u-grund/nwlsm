@@ -12,16 +12,20 @@
 {title:Syntax}
 
 {p 8 16 2}
-{cmd:nwame} {it:netname}{cmd:,} {opt fam:ily(string)} [{opt r(#)} {opt norvar} {opt nocvar} {opt nodcor} {opt nocon:stant} {opt edge:cov(list)} {opt row:cov(varlist)} {opt col:cov(varlist)} {opt odm:ax(#)} {opt nsc:an(#)} {opt bur:n(#)} {opt ode:ns(#)} {opt seed(#)} {opt save:draws(filename)} {it:prior_options}]
+{cmd:nwame} {it:netname} [{it:netname2} {it:...}]{cmd:,} {opt fam:ily(string)} [{opt r(#)} {opt norvar} {opt nocvar} {opt nodcor} {opt nocon:stant} {opt sym:metric} {opt nonv:ar} {opt rep:licated} {opt edge:cov(list)} {opt tve:dgecov(stems)} {opt row:cov(varlist)} {opt col:cov(varlist)} {opt odm:ax(#)} {opt nsc:an(#)} {opt bur:n(#)} {opt ode:ns(#)} {opt seed(#)} {opt save:draws(filename)} {it:prior_options}]
 
 {synoptset 22 tabbed}{...}
 {synopthdr}
 {synoptline}
-{synopt :{opt fam:ily(string)}}the outcome family (required): {cmd:nrm} (normal), {cmd:tob} (tobit, values censored at 0), {cmd:bin} (binary, probit), {cmd:ord} (ordinal, rank likelihood), {cmd:cbin} (binary, censored at a maximum out-degree), {cmd:frn} (fixed rank nomination), {cmd:rrl} (row rank likelihood){p_end}
+{synopt :{opt fam:ily(string)}}the outcome family (required): {cmd:nrm} (normal), {cmd:tob} (tobit, values censored at 0), {cmd:bin} (binary, probit), {cmd:ord} (ordinal, rank likelihood), {cmd:cbin} (binary, censored at a maximum out-degree), {cmd:frn} (fixed rank nomination), {cmd:rrl} (row rank likelihood), {cmd:poi} (counts, Poisson; no counterpart in R){p_end}
 {synopt :{opt r(#)}}number of multiplicative dimensions, the u_i'v_j term; default {cmd:0}{p_end}
 {synopt :{opt norvar}, {opt nocvar}}no sender (row) or no receiver (column) effects; {cmd:rrl} has no sender effects{p_end}
 {synopt :{opt nodcor}}no correlation of the two values of a dyad{p_end}
 {synopt :{opt nocon:stant}}no intercept; there is none for {cmd:ord} and {cmd:rrl}{p_end}
+{synopt :{opt sym:metric}}the network is undirected (symmetric): one node effect, symmetric multiplicative effects, no dyad correlation (as {cmd:ame(symmetric = TRUE)}){p_end}
+{synopt :{opt nonv:ar}}with {opt symmetric}: no node effects{p_end}
+{synopt :{opt rep:licated}}use the model for replicated networks ({cmd:ame_rep()}) also for a single network; it is used automatically when several networks are listed{p_end}
+{synopt :{opt tve:dgecov(stems)}}dyadic covariates that change with the network: the networks {it:stem}1, {it:stem}2, ... for the first, second, ... network listed{p_end}
 {synopt :{opt edge:cov(list)}}dyadic covariates: networks of the same actors or Stata matrices with one row and one column per actor{p_end}
 {synopt :{opt row:cov(varlist)}}numeric variables, one observation per actor in the order of the actors, that act on the sender side (x_i); {opt colcov()} on the receiver side (x_j){p_end}
 {synopt :{opt odm:ax(#)}}{cmd:cbin}, {cmd:frn}: the maximum number of ties a row may send; default the largest observed out-degree{p_end}
@@ -45,14 +49,22 @@ and the ranks of the nominations within a row ({cmd:rrl}). The sender and the re
 through u_i'v_j, stochastic equivalence and transitivity, without positions in a metric space (compare {help nwlsm}, which has a distance term).
 
 {pstd}
-{it:netname} is a one-mode network of the nwcommands family, directed, binary or valued (a value below or equal to 0 is no tie for the binary families; for the rank families the values are the ranks, ties are broken at random). Dyads with a missing value are treated as not observed.
+{it:netname} is a one-mode network of the nwcommands family, directed (or undirected with {opt symmetric}), binary or valued (a value below or equal to 0 is no tie for the binary families; for the rank families the values are the ranks, ties are broken at random). Dyads with a missing value are treated as not observed.
 The diagonal is ignored. {cmd:nwame} is a Gibbs sampler written in C (the plugin of {help nwlsm}) with the full conditional distributions and the default priors of {cmd:amen::ame()} (version 1.4): truncated normal draws of the latent values given the partner value of the dyad,
 one Gaussian draw of the coefficients and effects together, the multiplicative effects column by column, inverse Wishart draws of Sab and Suv, and a Metropolis step for rho. It reproduces {cmd:ame()} up to Monte Carlo error: the
 posterior means and standard deviations of the coefficients and of the variance parameters agree for the normal, binary, ordinal, censored binary, fixed rank nomination and row rank likelihood families (with and without multiplicative effects and missing dyads), and the draws have the same distribution. The tobit family is checked by recovery of simulated values only: {cmd:ame()} keeps the diagonal and the missing cells fixed at their start values under {cmd:tob}. For missing dyads of the normal family {cmd:ame()} draws the missing value without conditioning on the observed partner value of the dyad; {cmd:nwame} conditions on it (the two agree when both values of a dyad are missing).
 
 {pstd}
-Not implemented: the symmetric model of {cmd:ame()} for undirected networks ({cmd:symmetric = TRUE}; an undirected network is treated as a directed network with a symmetric matrix) and the replicated-networks version {cmd:ame_rep()}. The families of {cmd:ame()} are the ones listed; {cmd:amen} has no count (Poisson) family.
+{it:Replicated networks.} If several networks of the same actors are listed they are fitted jointly (the model of {cmd:ame_rep()}): the sender and receiver effects, the multiplicative effects, the coefficients, the dyad correlation and the error variance are shared, every network has its own latent values.
+Row, column and edge covariates are the same for all networks; {opt tvedgecov()} gives a dyadic covariate for each network. The tobit family is not available. The replicated-networks and the symmetric model reproduce {cmd:ame_rep()} and {cmd:ame(symmetric = TRUE)} up to Monte Carlo error.
 
+{pstd}
+{it:Symmetric networks.} With {opt symmetric} the sender and receiver effects are one node effect and the multiplicative term is u_i' L u_j with a diagonal L; the dyad correlation is held near one during the run, as in {cmd:ame(symmetric = TRUE)}.
+The coefficient of a node covariate ({opt rowcov()}) is the average of its sender and receiver coefficient. The posterior mean of the multiplicative term is {cmd:e(UVPM)}; {cmd:e(Ufac)} and {cmd:e(Lval)} are the eigenvectors and eigenvalues of largest absolute value.
+
+{pstd}
+{it:Poisson.} {cmd:family(poi)} models counts, y_ij ~ Poisson(exp z_ij), with the same linear predictor, effects and errors for z_ij (the error variance is estimated as for {cmd:nrm}). {cmd:amen} has no count family: there is no counterpart in R. The sampler was checked against the exact posterior of a five-actor network
+(numerical integration) and by recovering simulated parameters.
 
 {title:Remarks}
 
@@ -73,6 +85,7 @@ Run enough scans: a binary network of 30 actors takes about a second per thousan
 {synopt :{cmd:e(YPM)}}posterior mean of networks simulated from the model (as {cmd:YPM} of amen){p_end}
 {synopt :{cmd:e(Ufac)}, {cmd:e(Vfac)}}the last draw of the multiplicative effects{p_end}
 {synopt :{cmd:e(nsave)}}number of draws kept{p_end}
+{synopt :{cmd:e(N_networks)}, {cmd:e(symmetric)}, {cmd:e(replicated)}}number of networks; 1 if the model is symmetric; 1 if the replicated-networks model was used{p_end}
 {p2colreset}{...}
 
 {pstd}The draws are kept in the Mata matrix {cmd:__nwame_dr} (columns: the coefficients, Sab11, Sab12, Sab22, rho, ve) and saved with {opt savedraws()}.

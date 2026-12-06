@@ -37,7 +37,7 @@ program nwlsmhier, eclass
 		tempfile dr`j'
 		preserve
 		quietly keep if `group' == `g'
-		capture noisily nwlsm `net', influence(`influence') obvar(`obvar') savedraws(`"`dr`j''"') `options'
+		capture noisily quietly nwlsm `net', influence(`influence') obvar(`obvar') savedraws(`"`dr`j''"') `options'
 		local rc = _rc
 		if `rc' {
 			restore

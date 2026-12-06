@@ -1,0 +1,24 @@
+. nwame cnt, family(poi) rowcov(x) colcov(x) seed(3)
+
+------------------------------------------------------------------------------
+Additive and multiplicative effects model (amen), poi family
+Network: cnt (40 actors)                     Multiplicative dimensions: 0
+Draws: 400  (scans 10000, burn-in 500, every 25)           Seed: 3
+------------------------------------------------------------------------------
+Regression coefficients      Mean      Sd      MC s.e.   Lower 95%  Upper 95%
+------------------------------------------------------------------------------
+_cons                          0.1098   0.1424   0.0088  -0.1821     0.3631
+x_row                          0.5206   0.1245   0.0053   0.2836     0.7551
+x_col                         -0.0506   0.0958   0.0054  -0.2384     0.1370
+------------------------------------------------------------------------------
+Variance parameters
+var of sender effects (va)     0.5731   0.1364   0.0074   0.3589     0.8834
+cov(sender, receiver) (cab)   -0.0539   0.0801   0.0039  -0.2189     0.0874
+var of receiver effects (vb)   0.3706   0.0845   0.0039   0.2402     0.5575
+within-dyad correlation (rho)   0.0907   0.1479   0.0151  -0.2051    0.3973
+residual variance (ve)         0.2653   0.0341   0.0016   0.2005     0.3310
+------------------------------------------------------------------------------
+Posterior means of the sender and receiver effects: e(APM), e(BPM); of the
+multiplicative term u_i'v_j: e(UVPM); of the simulated network: e(YPM); draws: Mata
+matrix __nwame_dr and the savedraws() file. The multiplicative effects are identified up
+to rotation: use e(UVPM).

@@ -1,0 +1,58 @@
+\chapter{Additive and multiplicative effects: \texorpdfstring{\texttt{nwame}}{nwame}}\label{ch:ame}
+
+\section{The model}
+
+\texttt{nwame} fits the additive and multiplicative effects (AME) model of Hoff~\cite{hoff2005,hoff2015} and Hoff, Fosdick, Volfovsky and Stovel~\cite{hoff2013}, the model of the function \texttt{ame()} of the R package \texttt{amen}~\cite{amenpkg}. It is a second model of ties in the package, next to the latent space model of Chapter~\ref{ch:model}: it describes the same kind of data (a network of one set of actors, binary or valued), but through a latent value $z_{ij}$ for every dyad instead of a distance,
+\begin{equation}
+z_{ij}=\mathbf x_{ij}'\boldsymbol\beta+a_i+b_j+\mathbf u_i'\mathbf v_j+\varepsilon_{ij},\qquad (a_i,b_i)\sim N(\mathbf 0,\Sigma_{ab}),\quad(\mathbf u_i,\mathbf v_i)\sim N(\mathbf 0,\Sigma_{uv}),\quad \begin{pmatrix}\varepsilon_{ij}\\\varepsilon_{ji}\end{pmatrix}\sim N\!\left(\mathbf 0,\sigma^2\begin{pmatrix}1&\rho\\\rho&1\end{pmatrix}\right).
+\end{equation}
+The sender effects $a_i$ and the receiver effects $b_i$ capture the variation in out-degree and in-degree and, through their covariance $\Sigma_{ab}$, whether those who send much also receive much. The correlation $\rho$ of the two errors of a dyad is reciprocity that is not explained by the rest of the model. The product $\mathbf u_i'\mathbf v_j$ of vectors with \opt{r()} elements captures transitivity and stochastic equivalence (actors with similar tie patterns); it is not symmetric, so it also allows structure that goes in one direction. With \opt{r(0)} there is no multiplicative term. The observed network is a function of the latent values; the families (\opt{family()}) differ in that function:
+
+\begin{center}\small\begin{tabular}{@{}lp{9.5cm}@{}}
+\toprule family & observed values \\ \midrule
+\texttt{nrm} & $y_{ij}=z_{ij}$ (normal; $\sigma^2$ is estimated)\\
+\texttt{tob} & $y_{ij}=\max(z_{ij},0)$ (tobit: values censored at 0)\\
+\texttt{bin} & $y_{ij}=1$ if $z_{ij}>0$ (binary probit)\\
+\texttt{ord} & only the rank order of the $y_{ij}$ is used (ordinal, rank likelihood; no intercept)\\
+\texttt{cbin} & binary, but at most \opt{odmax()} ties in a row (censored binary)\\
+\texttt{frn} & each actor ranks at most \opt{odmax()} others (fixed rank nomination)\\
+\texttt{rrl} & only the ranks within a row are used (row rank likelihood; no sender effects, no intercept)\\
+\texttt{poi} & $y_{ij}\sim\text{Poisson}(\exp z_{ij})$ (counts)\\
+\bottomrule\end{tabular}\end{center}
+
+The ordinal, the censored and the rank families of Hoff and co-authors use only the order of the observed values; the Poisson family is an addition of this package for which \texttt{amen} has no counterpart: the log mean of the count is the same linear predictor with the same effects and errors, and the count is drawn given it. \texttt{nwame} is a Gibbs sampler in the C plugin of the package: truncated normal draws of the latent values given the partner value of the dyad, one Gaussian draw of $\boldsymbol\beta$, $\mathbf a$ and $\mathbf b$ together, the multiplicative effects column by column, inverse Wishart draws of $\Sigma_{ab}$ and $\Sigma_{uv}$, an inverse gamma draw of $\sigma^2$ and a Metropolis step for $\rho$, with the priors of \texttt{amen} (the options \opt{nu0()}, \opt{s20()}, \opt{eta0()}, \opt{kappa0()} and \opt{g()} change them). For the Poisson family the latent value of a cell is updated by an independence Metropolis step with a normal proposal at the mode of its conditional distribution.
+
+\section{An example with simulated data}
+
+No data set of the package family has covariates, a multiplicative structure and repeated observations of the same actors, so the examples use simulated data with known parameters. Forty actors have a covariate $x$ with the effect 0.6 on the latent sending value, sender and receiver effects (standard deviations 0.6 and 0.5), a one-dimensional multiplicative effect, a within-dyad correlation of 0.4 and the intercept $-0.5$; the network is $y_{ij}=1$ if $z_{ij}>0$:
+\showlog{ame_sim}
+The binary probit model with one multiplicative dimension and the covariate acting on the sender and on the receiver side is
+\showlog{ame_fit}
+The coefficients are posterior means with posterior standard deviations, Monte Carlo standard errors (batch means) and 95\% intervals; the sender effect of $x$ is 0.51 (true 0.6) and the receiver effect is near zero (true 0), the intercept is $-0.59$ (true $-0.5$) and the correlation within dyads is 0.46 (0.4). The scale of the coefficients is that of the probit, not of the logit of Chapter~\ref{ch:model}. The posterior means of the sender and receiver effects are \texttt{e(APM)} and \texttt{e(BPM)}, that of $\mathbf u_i'\mathbf v_j$ is \texttt{e(UVPM)} (the factors themselves are identified only up to rotation, so the product is the quantity to interpret), and \texttt{e(YPM)} is the mean of networks simulated from the posterior. The draws are in the Mata matrix \texttt{\_\_nwame\_dr} and are saved with \opt{savedraws()}; the table can be read from \texttt{e(coeftable)} and \texttt{e(vc)}.
+
+\section{Covariates, missing dyads and options}
+
+Covariates that belong to the actors are variables with one observation per actor in the order of the actors: \opt{rowcov()} lists those that act on the sender side ($x_i$), \opt{colcov()} those on the receiver side ($x_j$); \opt{edgecov()} takes dyadic covariates, networks of the same actors or Stata matrices. A dyad with a missing value is not observed; the sampler imputes its latent value and the fitted values need no special handling. The options \opt{norvar}, \opt{nocvar}, \opt{nodcor} and \opt{noconstant} remove the sender effects, the receiver effects, the dyad correlation and the intercept. \opt{nscan()}, \opt{burn()} and \opt{odens()} are the number of scans after the burn-in, the burn-in and the thinning; as in \texttt{amen} (\texttt{nscan}, \texttt{burn}, \texttt{odens}) a draw is kept every \opt{odens()} scans, and the defaults are 10,000, 500 and 25.
+
+\section{Symmetric networks}
+
+With the option \opt{symmetric} the network is undirected (symmetric): the sender and receiver effects are one node effect, the multiplicative term is $\mathbf u_i'\Lambda\mathbf u_j$ with a diagonal $\Lambda$ (so it can have negative eigenvalues, which stand for a tendency toward dissimilar partners), and the dyad correlation is not estimated. The sampler follows \texttt{ame(symmetric = TRUE)}: the within-dyad correlation is fixed near one during the run, increasing with the scans, which makes the two latent values of a dyad almost equal. The covariate of the row side acts on both ends and the coefficient reported is the average of the row and the column coefficient (called \texttt{x\_node}). \opt{nonvar} removes the node effects. The network must be symmetric (the two values of an observed dyad are equal), which is checked; the family \texttt{rrl} is not available. \texttt{e(UVPM)} is $\mathbf U\Lambda\mathbf U'$ and \texttt{e(Ufac)} and \texttt{e(Lval)} are the eigenvectors and the eigenvalues of largest absolute value.
+\showlog{ame_sym}
+
+\section{Replicated networks}
+
+Several networks of the same actors, such as the same relation at several times or several relations, are fitted by listing them: \texttt{nwame net1 net2 net3, \dots}. The sender and receiver effects, the multiplicative effects and the covariate coefficients are shared by the networks; the dyad correlation and the variance are common, and every network has its own latent values. This is \texttt{ame\_rep()} of \texttt{amen}, with its priors (the prior of $\Sigma_{ab}$ is inverse Wishart with scale matrix $I$ and $n+4$ degrees of freedom, that of $\Sigma_{uv}$ has scale matrix $I$ and $n+R+2$ degrees of freedom, and during the first half of the burn-in $\Sigma_{uv}$ is held at $nI$). \opt{rowcov()}, \opt{colcov()} and \opt{edgecov()} are the same for all networks; \opt{tvedgecov(}\emph{stem}\opt{)} takes a dyadic covariate that changes with the network: the networks \emph{stem}1, \emph{stem}2, \dots{} are used for the first, the second, \dots{} network. The option \opt{replicated} makes a single network use the replicated-networks model. The tobit family is not available for replicated networks (as in \texttt{amen}).
+\showlog{ame_rep}
+
+\section{Counts: the Poisson family}
+
+\texttt{family(poi)} models counts with a log link, sender and receiver effects and dyad correlation, and, by \opt{r()}, multiplicative effects. The residual variance \texttt{ve} is the variance of the latent log mean around its linear predictor. The scale of the default prior of the coefficients is based on the variance of $\log(y+1)$. There is no program that fits this model, so there is no reference to compare it with: the sampler was checked against a brute-force calculation (the exact posterior of intercept and variance on a grid, for a network of five actors, with the likelihood of every cell integrated numerically) and by recovering the known parameters of simulated networks (Section~\ref{sec:amechecks}).
+\showlog{ame_poi}
+
+\section{How the sampler was checked}\label{sec:amechecks}
+
+The sampler was checked against \texttt{amen} 1.4.5 on the same data: the posterior means of all coefficients and variance parameters of 21 models (every family except tobit and Poisson, with and without multiplicative effects, with missing dyads, the symmetric model and the replicated-networks model) agree within the Monte Carlo error (differences smaller than 4.5 combined Monte Carlo standard errors), the posterior standard deviations within 25 percent, and the Kolmogorov--Smirnov distance between the thinned draws of the two programs is below 0.12; the posterior means of $\mathbf u_i'\mathbf v_j$ correlate with those of \texttt{amen} at 0.99 or more. Two behaviours of \texttt{amen} 1.4.5 were not copied: \texttt{ame()} keeps the diagonal and the missing cells of the latent matrix of the \texttt{tob} family fixed (and \texttt{family = "tob"} fails in R 4.3 and later, because of a vector in a condition), so the tobit family is checked by recovering simulated parameters; and \texttt{amen} imputes a single missing cell of the normal family without using the observed partner value of the dyad, whereas \texttt{nwame} uses it (the two agree when both values of a dyad are missing).
+
+\section{Stored results}
+
+\texttt{e(b)} and \texttt{e(V)} hold the posterior means and covariance of the coefficients, \texttt{e(coeftable)} their posterior standard deviations, Monte Carlo standard errors and 95\% intervals, and \texttt{e(vc)} the same for the variance parameters (\texttt{va}, \texttt{cab}, \texttt{vb}, \texttt{rho}, \texttt{ve}; for a symmetric model \texttt{va} is the variance of the node effects). \texttt{e(APM)}, \texttt{e(BPM)}, \texttt{e(UVPM)} and \texttt{e(YPM)} are the posterior means of the effects, of the multiplicative term and of simulated networks (for replicated networks \texttt{e(YPM)} stacks the networks), \texttt{e(Ufac)} and \texttt{e(Vfac)} the last draw of the multiplicative effects. The scalars \texttt{e(N\_nodes)}, \texttt{e(N\_networks)}, \texttt{e(R)}, \texttt{e(nsave)}, \texttt{e(symmetric)} and \texttt{e(replicated)} describe the fit.

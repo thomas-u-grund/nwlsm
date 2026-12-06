@@ -30,6 +30,18 @@ CASES = {
         ("influence graph", ['call main.rb_inf.seton', "call main.cx_gr.seton", 'call main.ed_gnm.setvalue "gi"'], "estat influence, graph name(gi)"),
         ("name without graph is dropped", ['call main.rb_dia.seton', 'call main.ed_gnm.setvalue "gm"'], "estat mcmcdiag,"),
     ],
+    "nwame": [
+        ("family and r", ['call main.cb_net.setvalue "n1"', 'call main.cb_fam.setvalue "bin"', "call main.sp_r.setvalue 2"], "nwame n1, family(bin) r(2)"),
+        ("symmetric and covariates", ['call main.cb_net.setvalue "n1"', 'call main.cb_fam.setvalue "nrm"', "call main.cx_sym.seton", 'call main.vl_rc.setvalue "x1 x2"', 'call main.ed_ec.setvalue "ec1"'],
+         "nwame n1, family(nrm) symmetric rowcov(x1 x2) edgecov(ec1)"),
+        ("replicated networks", ['call main.cb_net.setvalue "n1"', 'call main.ed_more.setvalue "n2 n3"', 'call main.cb_fam.setvalue "poi"', 'call main.ed_tv.setvalue "tv"', "call main.sp_ns.setvalue 2000", 'call main.ed_seed.setvalue "5"'],
+         "nwame n1 n2 n3, family(poi) tvedgecov(tv) nscan(2000) seed(5)"),
+    ],
+    "nwlsmhier": [
+        ("default", ['call main.ed_net.setvalue "a b c"', 'call main.vl_grp.setvalue "g"', 'call main.vl_inf.setvalue "y ylag x"'], "nwlsmhier a b c, group(g) influence(y ylag x)"),
+        ("options", ['call main.ed_net.setvalue "a b"', 'call main.vl_grp.setvalue "g"', 'call main.vl_inf.setvalue "y ylag"', "call main.sp_nb.setvalue 8", 'call main.ed_ta.setvalue "2"', 'call main.ed_tb.setvalue "1"', 'call main.ed_hs.setvalue "3"'],
+         "nwlsmhier a b, group(g) influence(y ylag) neighbors(8) hseed(3) tauprior(2 1)"),
+    ],
     "nwlsmselect": [
         ("graph", ["call main.cx_gr.seton"], "nwlsmselect , clusters(0 2 3 4) graph"),
         ("graph name and options", ["call main.cx_gr.seton", 'call main.ed_gn.setvalue "gs"', 'call main.ed_go.setvalue "xlabel(none)"'],

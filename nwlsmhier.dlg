@@ -1,0 +1,128 @@
+/* nwlsmhier.dlg - dialog of nwlsmhier (hierarchical latent space model for social influence in several networks). */
+VERSION 14.0
+INCLUDE _std_small
+SYNCHRONOUS_ONLY
+HELP hlp1, view("help nwlsmhier")
+OK ok1, label("OK")
+CANCEL can1, label("Cancel")
+SUBMIT sub1, label("Submit")
+RESET res1
+POSITION 10 10 600 520
+
+SCRIPT PREINIT
+BEGIN
+	program initialize
+END
+
+DIALOG main, title("nwlsmhier - Hierarchical influence model for several networks")
+BEGIN
+  TEXT tx_net 20 12 260 ., label("Networks (names, separated by blanks):")
+  EDIT ed_net 290 12 290 ., nomem
+  TEXT tx_grp 20 40 260 ., label("Variable that identifies the network:")
+  VARLIST vl_grp 290 40 290 ., nomem
+  GROUPBOX gb_mod 10 70 580 124, label("Model of every network")
+  TEXT tx_inf 20 90 260 ., label("Outcome, lagged outcome, covariates:")
+  VARLIST vl_inf 290 90 290 ., nomem
+  TEXT tx_nb 20 118 260 ., label("Nearest neighbours (0 = all):")
+  SPINNER sp_nb 290 118 70 ., default(0) min(0) max(100000) nomem
+  TEXT tx_dim 20 146 260 ., label("Latent dimensions:")
+  SPINNER sp_dim 290 146 70 ., default(2) min(1) max(10) nomem
+  GROUPBOX gb_h 10 202 580 140, label("Hierarchical layer")
+  TEXT tx_hit 20 222 130 ., label("Iterations kept:")
+  SPINNER sp_hit 150 222 110 ., default(4000) min(10) max(10000000) nomem
+  TEXT tx_hbu 300 222 130 ., label("Burn-in:")
+  SPINNER sp_hbu 440 222 110 ., default(500) min(0) max(10000000) nomem
+  TEXT tx_hpr 20 250 130 ., label("Proposals per sweep:")
+  SPINNER sp_hpr 150 250 110 ., default(20) min(1) max(100000) nomem
+  TEXT tx_hs 300 250 130 ., label("Seed (blank = 1):")
+  EDIT ed_hs 440 250 110 ., nomem
+  TEXT tx_ta 20 280 130 ., label("Prior of tau^2, a:")
+  EDIT ed_ta 150 280 110 ., nomem
+  TEXT tx_tb 300 280 130 ., label("Prior of tau^2, b:")
+  EDIT ed_tb 440 280 110 ., nomem
+  TEXT tx_ob 20 308 260 ., label("Prior variance of the outcome coefficients:")
+  EDIT ed_ob 290 308 110 ., nomem
+  GROUPBOX gb_mc 10 350 580 80, label("Sampler of every network")
+  TEXT tx_ns 20 374 130 ., label("Draws kept:")
+  SPINNER sp_ns 150 374 110 ., default(4000) min(10) max(10000000) nomem
+  TEXT tx_seed 300 374 130 ., label("Seed (blank = none):")
+  EDIT ed_seed 440 374 110 ., nomem
+END
+
+LIST netlist
+BEGIN
+	// populated at runtime by _nwdialog.ado
+END
+
+PROGRAM initialize
+BEGIN
+	put "_nwdialog nwlsmhier"
+	stata hidden immediate
+END
+
+PROGRAM command
+BEGIN
+	if main.ed_net.iseq("") {
+		stopbox stop "Enter the names of at least two networks."
+	}
+	if main.vl_grp.iseq("") {
+		stopbox stop "Choose the variable that identifies the network."
+	}
+	if main.vl_inf.iseq("") {
+		stopbox stop "Enter the outcome and the lagged outcome (and covariates)."
+	}
+	if main.ed_hs.isneq("") & !main.ed_hs.isnumlist() {
+		stopbox stop "Seed of the hierarchical layer: enter an integer."
+	}
+	if main.ed_seed.isneq("") & !main.ed_seed.isnumlist() {
+		stopbox stop "Seed: enter an integer."
+	}
+	if main.ed_ta.isneq("") & main.ed_tb.iseq("") {
+		stopbox stop "Prior of tau^2: enter both a and b, or neither."
+	}
+	if main.ed_ta.iseq("") & main.ed_tb.isneq("") {
+		stopbox stop "Prior of tau^2: enter both a and b, or neither."
+	}
+	if main.ed_ta.isneq("") & !main.ed_ta.isnumlist() {
+		stopbox stop "Prior of tau^2, a: enter a positive number."
+	}
+	if main.ed_tb.isneq("") & !main.ed_tb.isnumlist() {
+		stopbox stop "Prior of tau^2, b: enter a positive number."
+	}
+	if main.ed_ob.isneq("") & !main.ed_ob.isnumlist() {
+		stopbox stop "Prior variance of the outcome coefficients: enter a positive number."
+	}
+	put "nwlsmhier " main.ed_net
+	put ", group(" main.vl_grp ") influence(" main.vl_inf ")"
+	if !main.sp_nb.isdefault() {
+		put " neighbors(" main.sp_nb ")"
+	}
+	if !main.sp_dim.isdefault() {
+		put " dim(" main.sp_dim ")"
+	}
+	if !main.sp_hit.isdefault() {
+		put " hiter(" main.sp_hit ")"
+	}
+	if !main.sp_hbu.isdefault() {
+		put " hburn(" main.sp_hbu ")"
+	}
+	if !main.sp_hpr.isdefault() {
+		put " hproposals(" main.sp_hpr ")"
+	}
+	if main.ed_hs.isneq("") {
+		put " hseed(" main.ed_hs ")"
+	}
+	if main.ed_ta.isneq("") {
+		put " tauprior(" main.ed_ta " " main.ed_tb ")"
+	}
+	if main.ed_ob.isneq("") {
+		put " obvar(" main.ed_ob ")"
+	}
+	if !main.sp_ns.isdefault() {
+		put " nsample(" main.sp_ns ")"
+	}
+	if main.ed_seed.isneq("") {
+		put " seed(" main.ed_seed ")"
+	}
+	stata
+END

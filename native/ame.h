@@ -10,7 +10,7 @@
 	Included by lsm_sim.c (it uses the generators and Rng defined there); command code 30 of the plugin.
 
 	Input block (v1, rows 1..L; doubles):
-	  h[0] protocol, 1 n, 2 fam (0 nrm, 1 bin, 2 ord, 3 cbin, 4 frn, 5 rrl, 6 tob), 3 R, 4 p, 5 rvar, 6 cvar, 7 dcor, 8 nscan, 9 burn, 10 odens, 11 seed, 12 nu0, 13 s20, 14 asp,
+	  h[0] protocol, 1 n, 2 fam (0 nrm, 1 bin, 2 ord, 3 cbin, 4 frn, 5 rrl, 6 tob, 7 poisson), 19 reserved, 20 T (replicated networks), 21 symmetric, 22 replicated-networks mode (amen ame_rep priors and updates), 23 reserved, 3 R, 4 p, 5 rvar, 6 cvar, 7 dcor, 8 nscan, 9 burn, 10 odens, 11 seed, 12 nu0, 13 s20, 14 asp,
 	  15 eta0, 16 kappa0, 17 ymx (rank columns of YL), 18 K (number of ordinal classes, ord only), 19 nthin-reserved (0)
 	  then: iV0 (p*p), m0 (p), Sab0 (4), Suv0 ((2R)^2), start: s2, rho, Sab (4), Suv ((2R)^2), beta (p), a (n), b (n), U (nR, by row), V (nR),
 	  Z (n n, by row), Y (n n; value for observed cells, NaN-coded as -1e300 for missing), ymiss not separate, odmax (n), odobs (n), YL (n * ymx; 1-based column index, 0 = none),
@@ -130,7 +130,7 @@ static void ame_ihalf(double rho, double s2, double *g, double *d) {
 }
 
 typedef struct {
-	int n, fam, R, p, rvar, cvar, dcor, ymx, K;
+	int n, fam, R, p, rvar, cvar, dcor, ymx, K, T, sym, rep, shrink;
 	double nu0, s20, asp, eta0, kappa0;
 	double *iV0, *m0, Sab0[4], *Suv0;
 	double *X, *Y, *odmax, *odobs, *YL, *uYv;
@@ -138,7 +138,17 @@ typedef struct {
 	double *Z, *beta, *a, *b, *U, *V, Sab[4], *Suv, s2, rho;
 } Ame;
 
+#define AME_HASS2(m) ((m)->fam == 0 || (m)->fam == 6 || (m)->fam == 7)
+#define AME_S2(m) (AME_HASS2(m) ? (m)->s2 : 1.0)
 #define AX(m, k, i, j) ((m)->X[((size_t)(k) * (m)->n + (i)) * (m)->n + (j)])
+
+/* the view of replicate t: shares the parameters, points at the t-th slice of the data */
+static Ame ame_view(const Ame *m, int t) {
+	Ame v = *m; size_t nn = (size_t)m->n * m->n;
+	v.Z = m->Z + nn * t; v.Y = m->Y + nn * t; v.X = m->X + nn * m->p * t; v.odobs = m->odobs + (size_t)m->n * t;
+	v.YL = m->ymx > 0 ? m->YL + (size_t)m->n * m->ymx * t : m->YL;
+	return v;
+}
 
 static void ame_ez(const Ame *m, double *EZ) {
 	int n = m->n, i, j, k, r;
@@ -179,11 +189,32 @@ static void ame_sweep_class(Ame *m, Rng *rg, const double *EZ, const int *lab, i
 
 static void ame_update_Z(Ame *m, Rng *rg, const double *EZ) {
 	int n = m->n, i, j, w, nl, *lab = malloc(sizeof(int) * (size_t)n * n);
-	double sd = sqrt((m->fam == 0 || m->fam == 6 ? m->s2 : 1.0) * (1.0 - m->rho * m->rho));
+	double sd = sqrt(AME_S2(m) * (1.0 - m->rho * m->rho));
 	double *lbv = malloc(sizeof(double) * n), *ubv = malloc(sizeof(double) * n);
 	if (!lab || !lbv || !ubv) { free(lab); free(lbv); free(ubv); return; }
 	for (i = 0; i < n; i++) for (j = 0; j < n; j++) lab[(size_t)i * n + j] = (m->fam >= 1 && m->fam <= 5) ? ame_lab(m, (size_t)i * n + j) : 0;
-	if (m->fam == 0 || m->fam == 6) { /* normal / tobit */
+	if (m->fam == 7) { /* Poisson: y_ij ~ Poisson(exp z_ij), a Metropolis step (independence proposal from a Laplace approximation) per cell */
+		int tri;
+		for (tri = 0; tri < 2; tri++) for (i = 0; i < n; i++) for (j = 0; j < n; j++) {
+			size_t ij = (size_t)i * n + j, ji = (size_t)j * n + i;
+			double mu, v, y, z, zs, f1, f2, tau, zp, lf, lfp, lq, lqp;
+			int it;
+			if (i == j) continue;
+			if ((tri == 0 && j < i) || (tri == 1 && j > i)) continue;
+			mu = EZ[ij] + m->rho * (m->Z[ji] - EZ[ji]);
+			if (AME_ISNA(m->Y[ij])) { m->Z[ij] = mu + sd * rnorm(rg); continue; }
+			y = m->Y[ij]; v = sd * sd; z = m->Z[ij]; zs = mu;
+			/* the proposal does not depend on the current value: the mode of the (concave) log density found from a fixed start */
+			for (it = 0; it < 60; it++) { double ez = exp(zs > 30 ? 30 : zs), stp; f1 = y - ez - (zs - mu) / v; f2 = -ez - 1.0 / v; stp = f1 / f2; if (stp > 5) stp = 5; if (stp < -5) stp = -5; zs -= stp; if (fabs(stp) < 1e-9) break; }
+			f2 = -exp(zs) - 1.0 / v; tau = sqrt(1.3 / (-f2));
+			zp = zs + tau * rnorm(rg);
+			lf = y * z - exp(z > 30 ? 30 : z) - 0.5 * (z - mu) * (z - mu) / v;
+			lfp = y * zp - exp(zp > 30 ? 30 : zp) - 0.5 * (zp - mu) * (zp - mu) / v;
+			lq = -0.5 * (z - zs) * (z - zs) / (tau * tau); lqp = -0.5 * (zp - zs) * (zp - zs) / (tau * tau);
+			if (log(runif(rg)) < lfp - lf + lq - lqp) m->Z[ij] = zp;
+		}
+	}
+	else if (m->fam == 0 || m->fam == 6) { /* normal / tobit */
 		if (m->fam == 6) {
 			/* censored cells (y <= 0): truncated to (-inf, 0) */
 			for (i = 0; i < n; i++) for (j = 0; j < n; j++) { size_t ij = (size_t)i * n + j; lab[ij] = (i != j && !AME_ISNA(m->Y[ij]) && m->Y[ij] <= 0.0) ? 0 : (AME_ISNA(m->Y[ij]) ? -1 : 1); }
@@ -273,30 +304,36 @@ static void ame_update_Z(Ame *m, Rng *rg, const double *EZ) {
 		}
 	}
 	/* the diagonal is augmented: z_ii ~ N(eta_ii, s2 (1 + rho)) */
-	for (i = 0; i < n; i++) m->Z[(size_t)i * n + i] = EZ[(size_t)i * n + i] + sqrt((m->fam == 0 || m->fam == 6 ? m->s2 : 1.0) * (1.0 + m->rho)) * rnorm(rg);
+	for (i = 0; i < n; i++) m->Z[(size_t)i * n + i] = EZ[(size_t)i * n + i] + sqrt(AME_S2(m) * (1.0 + m->rho)) * rnorm(rg);
 	free(lab); free(lbv); free(ubv);
 }
 
-/* s2 | rest (normal, tobit): scaled inverse chi-squared as amen::rs2_fc */
+/* s2 | rest (normal, tobit, Poisson): scaled inverse chi-squared as amen::rs2_fc (one network) or rs2_rep_fc (replicated networks: pairs only); EZ: T slices of n x n */
 static void ame_update_s2(Ame *m, Rng *rg, const double *EZ) {
-	int n = m->n, i, j; double g, d, ss = 0.0, cnt = 0.0;
+	int n = m->n, i, j, t; double g, d, ss = 0.0, cnt = 0.0; size_t nn = (size_t)n * n;
 	ame_ihalf(m->rho, 1.0, &g, &d);
-	for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
-		double e1 = m->Z[(size_t)i * n + j] - EZ[(size_t)i * n + j], e2 = m->Z[(size_t)j * n + i] - EZ[(size_t)j * n + i];
-		double w1 = g * e1 + d * e2, w2 = d * e1 + g * e2;
-		ss += w1 * w1 + w2 * w2; cnt += 2.0;
+	for (t = 0; t < m->T; t++) {
+		const double *Zt = m->Z + nn * t, *Et = EZ + nn * t;
+		for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+			double e1 = Zt[(size_t)i * n + j] - Et[(size_t)i * n + j], e2 = Zt[(size_t)j * n + i] - Et[(size_t)j * n + i];
+			double w1 = g * e1 + d * e2, w2 = d * e1 + g * e2;
+			ss += w1 * w1 + w2 * w2; cnt += 2.0;
+		}
+		if (!m->rep) for (i = 0; i < n; i++) { double e = (Zt[(size_t)i * n + i] - Et[(size_t)i * n + i]) / sqrt(1.0 + m->rho); ss += e * e; cnt += 1.0; }
 	}
-	for (i = 0; i < n; i++) { double e = (m->Z[(size_t)i * n + i] - EZ[(size_t)i * n + i]) / sqrt(1.0 + m->rho); ss += e * e; cnt += 1.0; }
 	m->s2 = (ss + m->nu0 * m->s20) / 2.0 / rgamma(rg, (cnt + m->nu0) / 2.0);
 }
 
 static void ame_update_rho(Ame *m, Rng *rg, const double *EZ) {
-	int n = m->n, i, j; double s2 = (m->fam == 0 || m->fam == 6) ? m->s2 : 1.0, sd = sqrt(s2), s11 = 0, s22 = 0, s12 = 0, emcp, emss, cr, sr, rho1, lhr, mm, rho = m->rho, a, b, u, pl, ph;
-	long cnt = 0;
+	int n = m->n, i, j, t; double s2 = AME_HASS2(m) ? m->s2 : 1.0, sd = sqrt(s2), s11 = 0, s22 = 0, s12 = 0, emcp, emss, cr, sr, rho1, lhr, mm, rho = m->rho, a, b, u, pl, ph;
+	long cnt = 0; size_t nn = (size_t)n * n;
 	double mean1 = 0, mean2 = 0;
-	for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
-		double e1 = (m->Z[(size_t)i * n + j] - EZ[(size_t)i * n + j]) / sd, e2 = (m->Z[(size_t)j * n + i] - EZ[(size_t)j * n + i]) / sd;
-		s11 += e1 * e1; s22 += e2 * e2; s12 += e1 * e2; mean1 += e1; mean2 += e2; cnt++;
+	for (t = 0; t < m->T; t++) {
+		const double *Zt = m->Z + nn * t, *Et = EZ + nn * t;
+		for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
+			double e1 = (Zt[(size_t)i * n + j] - Et[(size_t)i * n + j]) / sd, e2 = (Zt[(size_t)j * n + i] - Et[(size_t)j * n + i]) / sd;
+			s11 += e1 * e1; s22 += e2 * e2; s12 += e1 * e2; mean1 += e1; mean2 += e2; cnt++;
+		}
 	}
 	mm = (double)cnt;
 	emcp = s12; emss = s11 + s22;
@@ -315,8 +352,8 @@ static void ame_update_rho(Ame *m, Rng *rg, const double *EZ) {
 
 /* (beta, a, b) | Z - UV: one Gaussian over all dyads (and the augmented diagonal) */
 static int ame_update_bab(Ame *m, Rng *rg) {
-	int n = m->n, p = m->p, na = m->rvar ? n : 0, nb = m->cvar ? n : 0, q = p + na + nb, i, j, k, s, t;
-	double s2 = (m->fam == 0 || m->fam == 6) ? m->s2 : 1.0, rho = m->rho;
+	int n = m->n, p = m->p, na = m->rvar ? n : 0, nb = m->cvar ? n : 0, q = p + na + nb, i, j, k, s, t, tt;
+	double s2 = AME_S2(m), rho = m->rho;
 	double Si11 = 1.0 / (s2 * (1.0 - rho * rho)), Si12 = -rho * Si11, sd1 = 1.0 / (s2 * (1.0 + rho));
 	double *Q = calloc((size_t)q * q, sizeof(double)), *l = calloc(q, sizeof(double)), *zr = malloc(sizeof(double) * q);
 	int *idx = malloc(sizeof(int) * (p + 4)); double *v1 = malloc(sizeof(double) * (p + 4)), *v2 = malloc(sizeof(double) * (p + 4));
@@ -331,12 +368,14 @@ static int ame_update_bab(Ame *m, Rng *rg) {
 		for (i = 0; i < n; i++) { Q[(size_t)(p + i) * q + (p + i)] += P[0]; Q[(size_t)(p + n + i) * q + (p + n + i)] += P[3]; Q[(size_t)(p + i) * q + (p + n + i)] += P[1]; Q[(size_t)(p + n + i) * q + (p + i)] += P[1]; }
 	} else if (m->rvar) { for (i = 0; i < n; i++) Q[(size_t)(p + i) * q + (p + i)] += 1.0 / m->Sab[0]; }
 	else if (m->cvar) { for (i = 0; i < n; i++) Q[(size_t)(p + i) * q + (p + i)] += 1.0 / m->Sab[3]; }
+	for (tt = 0; tt < m->T; tt++) {
+	Ame vw = ame_view(m, tt); Ame *mv = &vw;
 	/* data: off-diagonal pairs */
 	for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) {
 		int ne = 0; double y1, y2, uv1 = 0, uv2 = 0; int r;
 		for (r = 0; r < m->R; r++) { uv1 += m->U[(size_t)i * m->R + r] * m->V[(size_t)j * m->R + r]; uv2 += m->U[(size_t)j * m->R + r] * m->V[(size_t)i * m->R + r]; }
-		y1 = m->Z[(size_t)i * n + j] - uv1; y2 = m->Z[(size_t)j * n + i] - uv2;
-		for (k = 0; k < p; k++) { idx[ne] = k; v1[ne] = AX(m, k, i, j); v2[ne] = AX(m, k, j, i); ne++; }
+		y1 = mv->Z[(size_t)i * n + j] - uv1; y2 = mv->Z[(size_t)j * n + i] - uv2;
+		for (k = 0; k < p; k++) { idx[ne] = k; v1[ne] = AX(mv, k, i, j); v2[ne] = AX(mv, k, j, i); ne++; }
 		if (m->rvar) { idx[ne] = p + i; v1[ne] = 1.0; v2[ne] = 0.0; ne++; idx[ne] = p + j; v1[ne] = 0.0; v2[ne] = 1.0; ne++; }
 		if (m->cvar) { idx[ne] = p + na + j; v1[ne] = 1.0; v2[ne] = 0.0; ne++; idx[ne] = p + na + i; v1[ne] = 0.0; v2[ne] = 1.0; ne++; }
 		for (s = 0; s < ne; s++) {
@@ -346,12 +385,13 @@ static int ame_update_bab(Ame *m, Rng *rg) {
 	}
 	/* data: the augmented diagonal */
 	for (i = 0; i < n; i++) {
-		int ne = 0, r; double y = m->Z[(size_t)i * n + i];
+		int ne = 0, r; double y = mv->Z[(size_t)i * n + i];
 		for (r = 0; r < m->R; r++) y -= m->U[(size_t)i * m->R + r] * m->V[(size_t)i * m->R + r];
-		for (k = 0; k < p; k++) { idx[ne] = k; v1[ne] = AX(m, k, i, i); ne++; }
+		for (k = 0; k < p; k++) { idx[ne] = k; v1[ne] = AX(mv, k, i, i); ne++; }
 		if (m->rvar) { idx[ne] = p + i; v1[ne] = 1.0; ne++; }
 		if (m->cvar) { idx[ne] = p + na + i; v1[ne] = 1.0; ne++; }
 		for (s = 0; s < ne; s++) { l[idx[s]] += sd1 * v1[s] * y; for (t = 0; t < ne; t++) Q[(size_t)idx[s] * q + idx[t]] += sd1 * v1[s] * v1[t]; }
+	}
 	}
 	if (!ame_chol(Q, q)) { free(Q); free(l); free(zr); free(idx); free(v1); free(v2); return 0; }
 	memcpy(zr, l, sizeof(double) * q);
@@ -402,20 +442,24 @@ static int ame_cond(const double *Suv, int q, int c, double *b0, double *v0) {
 }
 
 static int ame_update_UV(Ame *m, Rng *rg) {
-	int n = m->n, R = m->R, q = 2 * R, i, j, r, s, k; double g, d, s2 = (m->fam == 0 || m->fam == 6) ? m->s2 : 1.0;
+	int n = m->n, R = m->R, q = 2 * R, i, j, r, s, k, tt; double g, d, s2 = AME_S2(m), Tn = (double)m->T;
 	double *E = malloc(sizeof(double) * (size_t)n * n), *Es = malloc(sizeof(double) * (size_t)n * n), *b0 = malloc(sizeof(double) * (q > 1 ? q : 1)), *m0 = malloc(sizeof(double) * n), *Esv = malloc(sizeof(double) * n), *e = malloc(sizeof(double) * n), *xr = malloc(sizeof(double) * n);
 	int *ord = malloc(sizeof(int) * R);
 	if (!E || !Es || !b0 || !m0 || !Esv || !e || !xr || !ord) { free(E); free(Es); free(b0); free(m0); free(Esv); free(e); free(xr); free(ord); return 0; }
 	ame_ihalf(m->rho, s2, &g, &d);
 	/* E = Z - (X beta + a + b) */
-	for (i = 0; i < n; i++) for (j = 0; j < n; j++) { double v = m->Z[(size_t)i * n + j] - m->a[i] - m->b[j]; for (k = 0; k < m->p; k++) v -= m->beta[k] * AX(m, k, i, j); E[(size_t)i * n + j] = v; }
+	for (i = 0; i < n * n; i++) E[i] = 0.0;
+	for (tt = 0; tt < m->T; tt++) {
+		Ame vw = ame_view(m, tt); Ame *mv = &vw;
+		for (i = 0; i < n; i++) for (j = 0; j < n; j++) { double v = mv->Z[(size_t)i * n + j] - m->a[i] - m->b[j]; for (k = 0; k < m->p; k++) v -= m->beta[k] * AX(mv, k, i, j); E[(size_t)i * n + j] += v; }
+	}
 	for (r = 0; r < R; r++) ord[r] = r;
 	for (r = R - 1; r > 0; r--) { int u = (int)(runif(rg) * (r + 1)); int tmp = ord[r]; ord[r] = ord[u]; ord[u] = tmp; }
 	for (s = 0; s < R; s++) {
 		double v0, a, c, ssv, ssu, sev;
 		r = ord[s];
 		/* Er = E - sum_{k != r} u_k v_k'; Es = (g^2 + d^2) Er + 2 g d Er' */
-		for (i = 0; i < n; i++) for (j = 0; j < n; j++) { double v = E[(size_t)i * n + j]; for (k = 0; k < R; k++) if (k != r) v -= m->U[(size_t)i * R + k] * m->V[(size_t)j * R + k]; Es[(size_t)i * n + j] = v; }
+		for (i = 0; i < n; i++) for (j = 0; j < n; j++) { double v = E[(size_t)i * n + j]; for (k = 0; k < R; k++) if (k != r) v -= Tn * m->U[(size_t)i * R + k] * m->V[(size_t)j * R + k]; Es[(size_t)i * n + j] = v; }
 		/* symmetrise */
 		for (i = 0; i < n; i++) for (j = i; j < n; j++) { double x1 = Es[(size_t)i * n + j], x2 = Es[(size_t)j * n + i]; Es[(size_t)i * n + j] = (g * g + d * d) * x1 + 2 * g * d * x2; Es[(size_t)j * n + i] = (g * g + d * d) * x2 + 2 * g * d * x1; }
 		/* u_r | v_r: coordinate r of (u, v) given the other 2R - 1 coordinates (U[, -r], V) */
@@ -427,8 +471,8 @@ static int ame_update_UV(Ame *m, Rng *rg) {
 		}
 		for (j = 0; j < n; j++) xr[j] = m->V[(size_t)j * R + r];
 		ssv = 0; for (j = 0; j < n; j++) ssv += xr[j] * xr[j]; if (ssv < 1e-6) ssv = 1e-6;
-		a = (g * g + d * d) * ssv + 1.0 / v0;
-		c = -2.0 * g * d / (a * a + a * 2.0 * g * d * ssv);
+		a = Tn * (g * g + d * d) * ssv + 1.0 / v0;
+		c = -2.0 * Tn * g * d / (a * a + a * 2.0 * Tn * g * d * ssv);
 		for (i = 0; i < n; i++) { double v = 0; for (j = 0; j < n; j++) v += Es[(size_t)i * n + j] * xr[j]; Esv[i] = v; }
 		{ double sm = 0; for (i = 0; i < n; i++) sm += (Esv[i] + m0[i] / v0) * xr[i]; sev = sm; }
 		for (i = 0; i < n; i++) e[i] = rnorm(rg);
@@ -443,8 +487,8 @@ static int ame_update_UV(Ame *m, Rng *rg) {
 		}
 		for (i = 0; i < n; i++) xr[i] = m->U[(size_t)i * R + r];
 		ssu = 0; for (i = 0; i < n; i++) ssu += xr[i] * xr[i]; if (ssu < 1e-6) ssu = 1e-6;
-		a = (g * g + d * d) * ssu + 1.0 / v0;
-		c = -2.0 * g * d / (a * a + a * 2.0 * g * d * ssu);
+		a = Tn * (g * g + d * d) * ssu + 1.0 / v0;
+		c = -2.0 * Tn * g * d / (a * a + a * 2.0 * Tn * g * d * ssu);
 		for (j = 0; j < n; j++) { double v = 0; for (i = 0; i < n; i++) v += Es[(size_t)i * n + j] * xr[i]; Esv[j] = v; }
 		{ double sm = 0; for (j = 0; j < n; j++) sm += (Esv[j] + m0[j] / v0) * xr[j]; sev = sm; }
 		for (j = 0; j < n; j++) e[j] = rnorm(rg);
@@ -455,10 +499,50 @@ static int ame_update_UV(Ame *m, Rng *rg) {
 	return 1;
 }
 
+/* symmetric networks: amen's rUV_sym_fc. E: n x n symmetric residual (without the multiplicative term), s2 the error variance of the average; V = U diag(L) */
+static int ame_update_UVsym(Ame *m, Rng *rg, const double *E, double s2) {
+	int n = m->n, R = m->R, i, j, r, k, rr, it;
+	double *Ld = malloc(sizeof(double) * R), *ivU = malloc(sizeof(double) * R), *UU = malloc(sizeof(double) * R * R), *Q = malloc(sizeof(double) * R * R), *Qi = malloc(sizeof(double) * R * R), *Lc = malloc(sizeof(double) * R * R), *l = malloc(sizeof(double) * R), *z = malloc(sizeof(double) * R), *Er = malloc(sizeof(double) * (size_t)n * n);
+	int *perm = malloc(sizeof(int) * n);
+	if (!Ld || !ivU || !UU || !Q || !Qi || !Lc || !l || !z || !Er || !perm) { free(Ld); free(ivU); free(UU); free(Q); free(Qi); free(Lc); free(l); free(z); free(Er); free(perm); return 0; }
+	for (r = 0; r < R; r++) { double u1 = m->U[r], v1 = m->V[r]; Ld[r] = (u1 != 0.0 && isfinite(v1 / u1)) ? v1 / u1 : 1.0; }
+	for (r = 0; r < R; r++) { double ss = 0; for (i = 0; i < n; i++) ss += m->U[(size_t)i * R + r] * m->U[(size_t)i * R + r]; ivU[r] = rgamma(rg, (2.0 + n) / 2.0) / ((1.0 + ss) / 2.0); }
+	for (r = 0; r < R; r++) for (k = 0; k < R; k++) { double v = 0; for (i = 0; i < n; i++) v += m->U[(size_t)i * R + r] * m->U[(size_t)i * R + k]; UU[(size_t)r * R + k] = v; }
+	for (i = 0; i < n; i++) perm[i] = i;
+	for (i = n - 1; i > 0; i--) { int u = (int)(runif(rg) * (i + 1)); int tmp = perm[i]; perm[i] = perm[u]; perm[u] = tmp; }
+	for (it = 0; it < 4 * n; it++) {
+		int ii = perm[it % n]; double *Ui = m->U + (size_t)ii * R;
+		for (r = 0; r < R; r++) { double v = 0; for (j = 0; j < n; j++) v += m->U[(size_t)j * R + r] * E[(size_t)ii * n + j]; l[r] = Ld[r] * (v - Ui[r] * E[(size_t)ii * n + ii]) / s2; }
+		for (r = 0; r < R; r++) for (k = 0; k < R; k++) Q[(size_t)r * R + k] = (r == k ? ivU[r] : 0.0) + Ld[r] * Ld[k] * (UU[(size_t)r * R + k] - Ui[r] * Ui[k]) / s2;
+		if (!ame_spdinv(Q, R, Qi)) { free(Ld); free(ivU); free(UU); free(Q); free(Qi); free(Lc); free(l); free(z); free(Er); free(perm); return 0; }
+		memcpy(Lc, Qi, sizeof(double) * R * R);
+		if (!ame_chol(Lc, R)) { free(Ld); free(ivU); free(UU); free(Q); free(Qi); free(Lc); free(l); free(z); free(Er); free(perm); return 0; }
+		for (r = 0; r < R; r++) z[r] = rnorm(rg);
+		for (r = 0; r < R; r++) { double v = 0; for (k = 0; k < R; k++) v += Qi[(size_t)r * R + k] * l[k]; for (k = 0; k <= r; k++) v += Lc[(size_t)r * R + k] * z[k]; z[r] = v; }
+		/* update UU: remove the old row, add the new */
+		for (r = 0; r < R; r++) for (k = 0; k < R; k++) UU[(size_t)r * R + k] += z[r] * z[k] - Ui[r] * Ui[k];
+		for (r = 0; r < R; r++) Ui[r] = z[r];
+	}
+	for (r = 0; r < R; r++) {
+		double lsum = 0, qsum = 0, iq;
+		for (i = 0; i < n; i++) for (j = 0; j < n; j++) { double v = E[(size_t)i * n + j]; for (rr = 0; rr < R; rr++) if (rr != r) v -= m->U[(size_t)i * R + rr] * Ld[rr] * m->U[(size_t)j * R + rr]; Er[(size_t)i * n + j] = v; }
+		for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) { double uu = m->U[(size_t)i * R + r] * m->U[(size_t)j * R + r]; lsum += Er[(size_t)i * n + j] * uu; qsum += uu * uu; }
+		lsum /= s2; iq = 1.0 / (1.0 + qsum / s2);
+		Ld[r] = iq * lsum + sqrt(iq) * rnorm(rg);
+	}
+	for (i = 0; i < n; i++) for (r = 0; r < R; r++) m->V[(size_t)i * R + r] = m->U[(size_t)i * R + r] * Ld[r];
+	free(Ld); free(ivU); free(UU); free(Q); free(Qi); free(Lc); free(l); free(z); free(Er); free(perm);
+	return 1;
+}
+
 /* simulated network for the posterior predictive mean (amen's simY_* functions): out n x n, NaN-coded (AME_NA) where the diagonal or the observed network has no value */
+static double ame_rpois(Rng *rg, double lam) {
+	if (lam < 30.0) { double L = exp(-lam), p = 1.0; int k = 0; do { k++; p *= runif(rg); } while (p > L); return (double)(k - 1); }
+	{ double x = floor(lam + sqrt(lam) * rnorm(rg) + 0.5); return x < 0 ? 0.0 : x; }
+}
 static int ame_cmpd(const void *x, const void *y) { double a = *(const double *)x, b = *(const double *)y; return a < b ? -1 : (a > b ? 1 : 0); }
 static void ame_simY(Ame *m, Rng *rg, const double *EZ, double *out, const double *cuts, int ncut, const double *uY) {
-	int n = m->n, i, j; double c, d, s2 = (m->fam == 0 || m->fam == 6) ? m->s2 : 1.0, rho = m->rho;
+	int n = m->n, i, j; double c, d, s2 = AME_S2(m), rho = m->rho;
 	double *ZS = malloc(sizeof(double) * (size_t)n * n), *EC = malloc(sizeof(double) * (size_t)n * n);
 	if (!ZS || !EC) { free(ZS); free(EC); return; }
 	c = (sqrt(1.0 + rho) + sqrt(1.0 - rho)) / 2.0; d = (sqrt(1.0 + rho) - sqrt(1.0 - rho)) / 2.0;
@@ -467,6 +551,7 @@ static void ame_simY(Ame *m, Rng *rg, const double *EZ, double *out, const doubl
 	for (i = 0; i < n * n; i++) out[i] = 0.0;
 	if (m->fam == 0) for (i = 0; i < n * n; i++) out[i] = ZS[i];
 	else if (m->fam == 6) for (i = 0; i < n * n; i++) out[i] = ZS[i] <= 0.0 ? 0.0 : ZS[i];
+	else if (m->fam == 7) for (i = 0; i < n * n; i++) out[i] = ame_rpois(rg, exp(ZS[i] > 30.0 ? 30.0 : ZS[i]));
 	else if (m->fam == 1) for (i = 0; i < n * n; i++) out[i] = ZS[i] > 0.0 ? 1.0 : 0.0;
 	else if (m->fam == 2) {
 		for (i = 0; i < n * n; i++) { int w; double y = uY[ncut]; for (w = 0; w < ncut; w++) if (ZS[i] <= cuts[w]) { y = uY[w]; break; } out[i] = y; }
@@ -497,84 +582,103 @@ static void ame_simY(Ame *m, Rng *rg, const double *EZ, double *out, const doubl
 }
 
 static int run_ame(long L) {
-	long pos = 0, idx; double h[20]; int k, n, p, R, fam, ok = 1, i, j, q; long nscan, burn, odens, s, nsave, nrow_out = 0; uint64_t seed; Rng rg; Ame m; ST_double v;
-	double *EZ = NULL, *Ys = NULL, *APS = NULL, *BPS = NULL, *UVPS = NULL, *YPS = NULL, *draws = NULL, *cuts = NULL, *uY = NULL;
+	long pos = 0, idx; double h[24]; int k, n, p, R, fam, ok = 1, i, j, q, T, tt; long nscan, burn, odens, s, nsave, nrow_out = 0; uint64_t seed; Rng rg; Ame m; ST_double v;
+	double *EZ = NULL, *Ys = NULL, *APS = NULL, *BPS = NULL, *UVPS = NULL, *YPS = NULL, *draws = NULL, *cuts = NULL, *uY = NULL, *Eb = NULL;
 	int ncut = 0;
+	size_t nn;
 	memset(&m, 0, sizeof(m));
-	if (L < 20) return 198;
-	for (k = 0; k < 20; k++) { SF_vdata(1, (ST_int)(k + 1), &v); h[k] = v; }
+	if (L < 24) return 198;
+	for (k = 0; k < 24; k++) { SF_vdata(1, (ST_int)(k + 1), &v); h[k] = v; }
 	if ((int)h[0] != LSM_PROTOCOL) return 198;
-	n = (int)h[1]; fam = (int)h[2]; R = (int)h[3]; p = (int)h[4];
-	if (n < 3 || fam < 0 || fam > 6 || R < 0 || R > 10 || p < 0) return 198;
-	m.n = n; m.fam = fam; m.R = R; m.p = p; m.rvar = (int)h[5]; m.cvar = (int)h[6]; m.dcor = (int)h[7];
+	n = (int)h[1]; fam = (int)h[2]; R = (int)h[3]; p = (int)h[4]; T = (int)h[20];
+	if (n < 3 || fam < 0 || fam > 7 || R < 0 || R > 10 || p < 0 || T < 1) return 198;
+	nn = (size_t)n * n;
+	m.n = n; m.fam = fam; m.R = R; m.p = p; m.rvar = (int)h[5]; m.cvar = (int)h[6]; m.dcor = (int)h[7]; m.T = T; m.sym = (int)h[21]; m.rep = (int)h[22];
 	nscan = (long)h[8]; burn = (long)h[9]; odens = (long)h[10]; seed = (uint64_t)h[11];
 	m.nu0 = h[12]; m.s20 = h[13]; m.asp = h[14]; m.eta0 = h[15]; m.kappa0 = h[16]; m.ymx = (int)h[17]; m.K = (int)h[18];
 	if (nscan < 1 || burn < 0 || odens < 1) return 198;
 	q = 2 * R;
 	m.iV0 = malloc(sizeof(double) * (size_t)(p * p + 1)); m.m0 = malloc(sizeof(double) * (p + 1)); m.Suv0 = malloc(sizeof(double) * (size_t)(q * q + 1)); m.Suv = malloc(sizeof(double) * (size_t)(q * q + 1));
 	m.beta = malloc(sizeof(double) * (p + 1)); m.a = malloc(sizeof(double) * n); m.b = malloc(sizeof(double) * n); m.U = malloc(sizeof(double) * (size_t)(n * R + 1)); m.V = malloc(sizeof(double) * (size_t)(n * R + 1));
-	m.Z = malloc(sizeof(double) * (size_t)n * n); m.Y = malloc(sizeof(double) * (size_t)n * n); m.odmax = malloc(sizeof(double) * n); m.odobs = malloc(sizeof(double) * n);
+	m.Z = malloc(sizeof(double) * nn * T); m.Y = malloc(sizeof(double) * nn * T); m.odmax = malloc(sizeof(double) * n); m.odobs = malloc(sizeof(double) * n * T);
 	m.uYv = malloc(sizeof(double) * (m.K + 1));
-	m.YL = malloc(sizeof(double) * (size_t)(n * (m.ymx > 0 ? m.ymx : 1))); m.X = malloc(sizeof(double) * (size_t)((size_t)n * n * (p > 0 ? p : 1)));
+	m.YL = malloc(sizeof(double) * (size_t)(n * (m.ymx > 0 ? m.ymx : 1)) * T); m.X = malloc(sizeof(double) * nn * (size_t)(p > 0 ? p : 1) * T);
 	if (!m.iV0 || !m.m0 || !m.Suv0 || !m.Suv || !m.beta || !m.a || !m.b || !m.U || !m.V || !m.Z || !m.Y || !m.odmax || !m.odobs || !m.YL || !m.X || !m.uYv) ok = 0;
-	pos = 20;
+	pos = 24;
 #define RD(dst, cnt) for (idx = 0; idx < (long)(cnt); idx++) { SF_vdata(1, (ST_int)(++pos), &v); (dst)[idx] = v; }
 	if (ok) {
 		RD(m.iV0, p * p); RD(m.m0, p); RD(m.Sab0, 4); RD(m.Suv0, q * q);
 		{ double t[2]; RD(t, 2); m.s2 = t[0]; m.rho = t[1]; }
-		RD(m.Sab, 4); RD(m.Suv, q * q); RD(m.beta, p); RD(m.a, n); RD(m.b, n); RD(m.U, n * R); RD(m.V, n * R); RD(m.Z, (long)n * n); RD(m.Y, (long)n * n); RD(m.odmax, n); RD(m.odobs, n);
-		RD(m.YL, (long)n * m.ymx); RD(m.uYv, m.K); RD(m.X, (long)n * n * p);
+		RD(m.Sab, 4); RD(m.Suv, q * q); RD(m.beta, p); RD(m.a, n); RD(m.b, n); RD(m.U, n * R); RD(m.V, n * R); RD(m.Z, (long)nn * T); RD(m.Y, (long)nn * T); RD(m.odmax, n); RD(m.odobs, (long)n * T);
+		RD(m.YL, (long)n * m.ymx * T); RD(m.uYv, m.K); RD(m.X, (long)nn * p * T);
 		if (pos > L) ok = 0;
 	}
 	if (ok) {
 		nsave = (burn + nscan) / odens - burn / odens;
 		if (fam == 2) { /* cut points of the simulated ordinal network: cumulative class frequencies of the observed values */
 			int K = m.K; double *fr = calloc(K + 1, sizeof(double)), tot = 0; cuts = malloc(sizeof(double) * (K + 1)); uY = malloc(sizeof(double) * (K + 1)); if (uY) memcpy(uY, m.uYv, sizeof(double) * K);
-			if (fr && cuts && uY) { for (i = 0; i < n; i++) for (j = 0; j < n; j++) if (i != j && !AME_ISNA(m.Y[(size_t)i * n + j])) { int c = (int)(m.Y[(size_t)i * n + j] + 0.5); if (c >= 1 && c <= K) { fr[c - 1] += 1.0; tot += 1.0; } }
+			if (fr && cuts && uY) { for (tt = 0; tt < T; tt++) for (i = 0; i < n; i++) for (j = 0; j < n; j++) if (i != j && !AME_ISNA(m.Y[nn * tt + (size_t)i * n + j])) { int c = (int)(m.Y[nn * tt + (size_t)i * n + j] + 0.5); if (c >= 1 && c <= K) { fr[c - 1] += 1.0; tot += 1.0; } }
 				ncut = K - 1; { double cum = 0; for (i = 0; i < K; i++) { cum += fr[i] / tot; if (i < ncut) cuts[i] = cum; } } }
 			free(fr);
 		}
-		EZ = malloc(sizeof(double) * (size_t)n * n); Ys = malloc(sizeof(double) * (size_t)n * n); APS = calloc(n, sizeof(double)); BPS = calloc(n, sizeof(double)); UVPS = calloc((size_t)n * n, sizeof(double)); YPS = calloc((size_t)n * n, sizeof(double));
+		EZ = malloc(sizeof(double) * nn * T); Ys = malloc(sizeof(double) * nn); APS = calloc(n, sizeof(double)); BPS = calloc(n, sizeof(double)); UVPS = calloc(nn, sizeof(double)); YPS = calloc(nn * T, sizeof(double)); Eb = malloc(sizeof(double) * nn);
 		draws = malloc(sizeof(double) * (size_t)(nsave > 0 ? nsave : 1) * (size_t)(p + 5));
-		if (!EZ || !Ys || !APS || !BPS || !UVPS || !YPS || !draws) ok = 0;
+		if (!EZ || !Ys || !APS || !BPS || !UVPS || !YPS || !draws || !Eb) ok = 0;
 	}
 	if (ok) {
 		long ns = 0; rng_seed(&rg, seed);
-		if (fam == 2 && ncut > 0) { /* quantile cut points are taken on the simulated latent matrix: converted below in simY (not used for the value of Z) */ }
 		for (s = 1; s <= burn + nscan; s++) {
-			ame_ez(&m, EZ);
-			ame_update_Z(&m, &rg, EZ);
-			if (m.fam == 0 || m.fam == 6) ame_update_s2(&m, &rg, EZ);
+			for (tt = 0; tt < T; tt++) { Ame vw = ame_view(&m, tt); ame_ez(&vw, EZ + nn * tt); }
+			for (tt = 0; tt < T; tt++) { Ame vw = ame_view(&m, tt); ame_update_Z(&vw, &rg, EZ + nn * tt); }
+			if (AME_HASS2(&m)) ame_update_s2(&m, &rg, EZ);
 			if (m.dcor) ame_update_rho(&m, &rg, EZ);
+			if (m.sym) { double r1 = 1.0 - 1.0 / sqrt((double)s); m.rho = r1 < 0.9999 ? r1 : 0.9999; }
 			if (!ame_update_bab(&m, &rg)) { ok = 0; break; }
-			if (m.R > 0) { ame_update_Suv(&m, &rg); if (!ame_update_UV(&m, &rg)) { ok = 0; break; } }
-			if (m.rvar || m.cvar) ame_update_Sab(&m, &rg);
+			if (m.sym) for (i = 0; i < n; i++) { double mv = 0.5 * (m.a[i] + m.b[i]); m.a[i] = mv; m.b[i] = mv; }
+			if (m.R > 0) {
+				if (m.sym) {
+					/* E: average over the replicates of Z - (X beta + a + b), symmetrised */
+					for (i = 0; i < (int)nn; i++) Eb[i] = 0.0;
+					for (tt = 0; tt < T; tt++) { Ame vw = ame_view(&m, tt); for (i = 0; i < n; i++) for (j = 0; j < n; j++) { double e = vw.Z[(size_t)i * n + j] - m.a[i] - m.b[j]; for (k = 0; k < p; k++) e -= m.beta[k] * AX(&vw, k, i, j); Eb[(size_t)i * n + j] += e / T; } }
+					for (i = 0; i < n; i++) for (j = i; j < n; j++) { double e = 0.5 * (Eb[(size_t)i * n + j] + Eb[(size_t)j * n + i]); Eb[(size_t)i * n + j] = e; Eb[(size_t)j * n + i] = e; }
+					if (!ame_update_UVsym(&m, &rg, Eb, AME_S2(&m) / T)) { ok = 0; break; }
+				} else {
+					if (m.rep && !(s > 0.5 * burn)) { for (i = 0; i < q * q; i++) m.Suv[i] = (i / q == i % q) ? (double)n : 0.0; }
+					else ame_update_Suv(&m, &rg);
+					if (!ame_update_UV(&m, &rg)) { ok = 0; break; }
+				}
+			}
+			if (m.sym) { if (m.rvar) { m.Sab[0] = m.Sab[3] = ((1.0 + 0.0) / 2.0); { double ss = 0; for (i = 0; i < n; i++) ss += m.a[i] * m.a[i]; m.Sab[0] = m.Sab[3] = ((1.0 + ss) / 2.0) / rgamma(&rg, (1.0 + n) / 2.0); } m.Sab[1] = m.Sab[2] = 0.999 * m.Sab[0]; } }
+			else if (m.rvar || m.cvar) ame_update_Sab(&m, &rg);
 			if (s % odens == 0 && s > burn) {
 				double *dr = draws + ns * (p + 5);
 				for (k = 0; k < p; k++) dr[k] = m.beta[k];
 				dr[p] = m.Sab[0]; dr[p + 1] = m.Sab[1]; dr[p + 2] = m.Sab[3]; dr[p + 3] = m.rho; dr[p + 4] = m.s2;
-				ame_ez(&m, EZ);
 				for (i = 0; i < n; i++) { APS[i] += m.a[i]; BPS[i] += m.b[i]; }
 				for (i = 0; i < n; i++) for (j = 0; j < n; j++) { double uv = 0; int r; for (r = 0; r < R; r++) uv += m.U[(size_t)i * R + r] * m.V[(size_t)j * R + r]; UVPS[(size_t)i * n + j] += uv; }
-				if (fam == 2 && ncut > 0) {
-					/* quantiles of the simulated latent matrix (type 7) at the cumulative frequencies */
-					int tt = 0; double *zs = malloc(sizeof(double) * (size_t)n * n), *qv = malloc(sizeof(double) * ncut), *ec = malloc(sizeof(double) * (size_t)n * n);
-					if (zs && qv && ec) {
-						double c = (sqrt(1.0 + m.rho) + sqrt(1.0 - m.rho)) / 2.0, d = (sqrt(1.0 + m.rho) - sqrt(1.0 - m.rho)) / 2.0;
-						for (i = 0; i < n * n; i++) ec[i] = rnorm(&rg);
-						for (i = 0; i < n; i++) for (j = 0; j < n; j++) if (i != j) zs[tt++] = EZ[(size_t)i * n + j] + c * ec[(size_t)i * n + j] + d * ec[(size_t)j * n + i];
-						qsort(zs, tt, sizeof(double), ame_cmpd);
-						for (i = 0; i < ncut; i++) { double hh = (tt - 1) * cuts[i], fl = floor(hh); int lo = (int)fl, hi = lo + 1 < tt ? lo + 1 : lo; qv[i] = zs[lo] + (hh - fl) * (zs[hi] - zs[lo]); }
-						{ double *saved = cuts; /* simulate with the quantiles as thresholds, using the same noise */
-						  for (i = 0; i < n; i++) for (j = 0; j < n; j++) { size_t ij = (size_t)i * n + j; double zz = EZ[ij] + c * ec[ij] + d * ec[(size_t)j * n + i]; int w; double y = uY[ncut]; for (w = 0; w < ncut; w++) if (zz <= qv[w]) { y = uY[w]; break; } Ys[ij] = y; }
-						  (void)saved; }
-						for (i = 0; i < n; i++) Ys[(size_t)i * n + i] = AME_NA;
-						for (i = 0; i < n * n; i++) if (AME_ISNA(m.Y[i])) Ys[i] = AME_NA;
+				for (tt = 0; tt < T; tt++) {
+					Ame vw = ame_view(&m, tt); double *E1 = EZ + nn * tt;
+					ame_ez(&vw, E1);
+					if (m.sym) for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) { double e = 0.5 * (E1[(size_t)i * n + j] + E1[(size_t)j * n + i]); E1[(size_t)i * n + j] = e; E1[(size_t)j * n + i] = e; }
+					if (fam == 2 && ncut > 0) {
+						/* quantiles of the simulated latent matrix (type 7) at the cumulative frequencies */
+						int t2 = 0; double *zs = malloc(sizeof(double) * nn), *qv = malloc(sizeof(double) * ncut), *ec = malloc(sizeof(double) * nn);
+						if (zs && qv && ec) {
+							double c = (sqrt(1.0 + m.rho) + sqrt(1.0 - m.rho)) / 2.0, d = (sqrt(1.0 + m.rho) - sqrt(1.0 - m.rho)) / 2.0;
+							for (i = 0; i < (int)nn; i++) ec[i] = rnorm(&rg);
+							for (i = 0; i < n; i++) for (j = 0; j < n; j++) if (i != j) zs[t2++] = E1[(size_t)i * n + j] + c * ec[(size_t)i * n + j] + d * ec[(size_t)j * n + i];
+							qsort(zs, t2, sizeof(double), ame_cmpd);
+							for (i = 0; i < ncut; i++) { double hh = (t2 - 1) * cuts[i], fl = floor(hh); int lo = (int)fl, hi = lo + 1 < t2 ? lo + 1 : lo; qv[i] = zs[lo] + (hh - fl) * (zs[hi] - zs[lo]); }
+							for (i = 0; i < n; i++) for (j = 0; j < n; j++) { size_t ij = (size_t)i * n + j; double zz = E1[ij] + c * ec[ij] + d * ec[(size_t)j * n + i]; int w; double y = uY[ncut]; for (w = 0; w < ncut; w++) if (zz <= qv[w]) { y = uY[w]; break; } Ys[ij] = y; }
+							for (i = 0; i < n; i++) Ys[(size_t)i * n + i] = AME_NA;
+							for (i = 0; i < (int)nn; i++) if (AME_ISNA(vw.Y[i])) Ys[i] = AME_NA;
+						}
+						free(zs); free(qv); free(ec);
 					}
-					free(zs); free(qv); free(ec);
+					else ame_simY(&vw, &rg, E1, Ys, cuts, ncut, uY);
+					if (m.sym) for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) Ys[(size_t)j * n + i] = Ys[(size_t)i * n + j];
+					for (i = 0; i < (int)nn; i++) if (!AME_ISNA(Ys[i])) YPS[nn * tt + i] += Ys[i];
 				}
-				else ame_simY(&m, &rg, EZ, Ys, cuts, ncut, uY);
-				for (i = 0; i < n * n; i++) if (!AME_ISNA(Ys[i])) YPS[i] += Ys[i];
 				ns++;
 			}
 		}
@@ -583,9 +687,9 @@ static int run_ame(long L) {
 			for (idx = 0; idx < ns * (p + 5); idx++) SF_vstore(2, (ST_int)(++o), draws[idx]);
 			for (i = 0; i < n; i++) SF_vstore(2, (ST_int)(++o), APS[i]);
 			for (i = 0; i < n; i++) SF_vstore(2, (ST_int)(++o), BPS[i]);
-			for (idx = 0; idx < (long)n * n; idx++) SF_vstore(2, (ST_int)(++o), UVPS[idx]);
-			for (idx = 0; idx < (long)n * n; idx++) SF_vstore(2, (ST_int)(++o), YPS[idx]);
-			for (idx = 0; idx < (long)n * n; idx++) SF_vstore(2, (ST_int)(++o), m.Z[idx]);
+			for (idx = 0; idx < (long)nn; idx++) SF_vstore(2, (ST_int)(++o), UVPS[idx]);
+			for (idx = 0; idx < (long)(nn * T); idx++) SF_vstore(2, (ST_int)(++o), YPS[idx]);
+			for (idx = 0; idx < (long)(nn * T); idx++) SF_vstore(2, (ST_int)(++o), m.Z[idx]);
 			for (idx = 0; idx < (long)n * R; idx++) SF_vstore(2, (ST_int)(++o), m.U[idx]);
 			for (idx = 0; idx < (long)n * R; idx++) SF_vstore(2, (ST_int)(++o), m.V[idx]);
 			nrow_out = o;
@@ -593,7 +697,7 @@ static int run_ame(long L) {
 	}
 	(void)nrow_out;
 	free(m.iV0); free(m.m0); free(m.Suv0); free(m.Suv); free(m.beta); free(m.a); free(m.b); free(m.U); free(m.V); free(m.Z); free(m.Y); free(m.odmax); free(m.odobs); free(m.YL); free(m.X); free(m.uYv);
-	free(EZ); free(Ys); free(APS); free(BPS); free(UVPS); free(YPS); free(draws); free(cuts); free(uY);
+	free(EZ); free(Ys); free(APS); free(BPS); free(UVPS); free(YPS); free(draws); free(cuts); free(uY); free(Eb);
 	return ok ? 0 : 909;
 }
 #endif

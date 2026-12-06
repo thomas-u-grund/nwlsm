@@ -29,7 +29,7 @@ Networks with little information are shrunk toward the common mean (partial pool
 {pstd}
 There is no counterpart in R: the model is the design of this package. The estimation reuses the posterior draws of the separate fits: given mu and tau^2, the coefficients of network j are updated by independence
 Metropolis steps over the draws of network j, with the acceptance ratio N(beta | mu, tau^2) / N(beta | 0, {opt obvar()}), which removes the separate-fit prior exactly; mu and tau^2 are drawn from their conjugate distributions.
-The sampler is checked against the exact posterior of a normal hierarchical model (numerical integration) and by simulation recovery.
+A stored draw carries the positions and the error variance of its network along, so the layer acts on the joint posterior; the result is exact up to the Monte Carlo error of re-using a finite number of draws (use many draws per network, {opt nsample()}, when the variation between the networks is small). The step is checked against the exact posterior of a normal hierarchical model (numerical integration) and the command by simulation recovery.
 
 
 {title:Stored results}

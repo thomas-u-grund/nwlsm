@@ -64,6 +64,8 @@ capture mata: mata drop LsmAme()
 capture mata: mata drop LsmHier()
 capture mata: mata drop lsm_sumtab()
 capture mata: mata drop LsmAmeSummary()
+capture mata: mata drop lsm_ame_asym()
+capture mata: mata drop lsm_ame_symeig()
 capture mata: mata drop lsm_rankavg()
 capture mata: mata drop lsm_zscores()
 capture mata: mata drop cov2()
@@ -2184,70 +2186,89 @@ real colvector lsm_zscores(real colvector v)
 	return(invnormal(lsm_rankavg(v) :/ (1 + sum(v :< .))))
 }
 
-// nwame: the additive and multiplicative effects model of amen::ame (see native/ame.h). Y0: n x n (missing = .), X: p blocks of n x n stacked (the intercept is the first block when hasint),
-// fam: 0 nrm, 1 bin, 2 ord, 3 cbin, 4 frn, 5 rrl, 6 tob; pr = (nu0, s20, asp, eta0, kappa0, g) with -1 for the amen defaults, sab0/suv0: 0 x 0 for the defaults.
-// nm: the names of the Stata matrices to fill: draws (nsave x (p + 5): beta, Sab11, Sab12, Sab22, rho, s2), APM, BPM, UVPM, YPM, EZ, U, V, Zend
+// nwame: the additive and multiplicative effects model of amen::ame / ame_rep (see native/ame.h). Y0: T networks of n x n stacked (missing = .), X: for every network p blocks of n x n (the intercept is the first block when hasint),
+// fam: 0 nrm, 1 bin, 2 ord, 3 cbin, 4 frn, 5 rrl, 6 tob, 7 poisson; pr = (nu0, s20, asp, eta0, kappa0, g) with -1 for the amen defaults, sab0/suv0: 0 x 0 for the defaults.
+// rep = 1: replicated networks (ame_rep priors and updates); sym = 1: symmetric network (the first npr covariates after the intercept are the row, the next npr the column covariates, averaged in the output).
+// nm: the names of the Stata matrices to fill: draws (unused), APM, BPM, UVPM, YPM (T n x n), EZ-slot (Zend, T n x n), U, V, nsave, the data used, the ordinal values
 void LsmAme(real matrix Y0, real matrix X, real scalar fam, real scalar R, real scalar rvar, real scalar cvar, real scalar dcor, real scalar nscan, real scalar burn,
-	real scalar odens, real scalar seed, real colvector odmaxin, real rowvector pr, real scalar hasint, real matrix sab0in, real matrix suv0in, string rowvector nm)
+	real scalar odens, real scalar seed, real colvector odmaxin, real rowvector pr, real scalar hasint, real matrix sab0in, real matrix suv0in, string rowvector nm,
+	real scalar T, real scalar sym, real scalar rep, real scalar npr)
 {
 	external __nwame_dr
 	class LsmNat scalar N
-	real scalar n, p, i, j, k, l, ymx, K, g, nu0, s20, asp, eta0, kappa0, q, nsave, nout, ymode, ybar, mu, vscale, vdfmlt, dn, s2, rho, mx, mn, nexp
-	real matrix Y, Z, XX, mX, iV0, V0, YL, E, Sab0, Suv0, ZA, PHAT, YB, Ep, Sab, Suv, U, V, DD, res2, Vt, ZZ, tmp, uYm
+	real scalar n, p, i, j, k, l, t, ymx, K, g, nu0, s20, asp, eta0, kappa0, q, nsave, nout, ymode, ybar, mu, vscale, vdfmlt, dn, s2, rho, mx, mn, nexp, isn, peff
+	real matrix Y, Yt, Z, Zt, XX, mX, iV0, V0, YL, YLt, E, Sab0, Suv0, ZA, PHAT, YB, Ep, Sab, Suv, U, V, DD, res2, Vt, ZZ, tmp, uYm, Yall, Zall, Xt, ODOBS, YLall, Dd
 	real colvector odmax, odobs, o, v, a, b, beta, uY, blob, res, sv, ib, vd, ordr, rk, cnt
 	real rowvector cm
 	string scalar nme
 
-	n = rows(Y0)
-	p = rows(X) / n
-	Y = Y0
-	for (i = 1; i <= n; i++) Y[i, i] = .
-	if (fam == 1 | fam == 3) Y = (editmissing(Y, 0) :> 0) :/ (Y :< .)
-	odobs = rowsum((editmissing(Y, 0) :> 0) :* (Y :< .))
-	odmax = (rows(odmaxin) == n ? odmaxin : J(n, 1, max(odobs)))
+	n = cols(Y0)
+	if (rows(Y0) != n * T) _error(3200, "nwame: the networks must be n x n")
+	p = rows(X) / (n * T)
+	isn = (fam == 0 | fam == 6 | fam == 7)
+	Yall = J(0, n, .)
+	ODOBS = J(n, T, 0)
+	for (t = 1; t <= T; t++) {
+		Yt = Y0[((t - 1) * n + 1)..(t * n), .]
+		for (i = 1; i <= n; i++) Yt[i, i] = .
+		if (fam == 1 | fam == 3) Yt = (editmissing(Yt, 0) :> 0) :/ (Yt :< .)
+		ODOBS[., t] = rowsum((editmissing(Yt, 0) :> 0) :* (Yt :< .))
+		Yall = Yall \ Yt
+	}
+	odobs = vec(ODOBS)
+	odmax = (rows(odmaxin) == n ? odmaxin : J(n, 1, max(ODOBS)))
 	ymx = 0
-	YL = J(n, 1, 0)
+	YLall = J(0, 1, .)
 	K = 0
 	uY = J(1, 1, 0)
 	if (fam == 4 | fam == 5) {
-		ymx = max(odobs)
-		YL = J(n, max((ymx, 1)), 0)
-		for (i = 1; i <= n; i++) {
-			v = Y[i, .]'
-			ordr = selectindex((v :< .) :& (v :> 0))
-			if (rows(ordr) > 0) {
-				o = order((v[ordr], runiform(rows(ordr), 1)), (1, 2))
-				rk = J(rows(ordr), 1, .)
-				rk[o] = (1::rows(ordr))
-				for (k = 1; k <= rows(ordr); k++) {
-					Y[i, ordr[k]] = rk[k]
-					YL[i, rk[k]] = ordr[k]
+		ymx = max(ODOBS)
+		YLall = J(0, max((ymx, 1)), .)
+		for (t = 1; t <= T; t++) {
+			YLt = J(n, max((ymx, 1)), 0)
+			for (i = 1; i <= n; i++) {
+				v = Yall[(t - 1) * n + i, .]'
+				ordr = selectindex((v :< .) :& (v :> 0))
+				if (rows(ordr) > 0) {
+					o = order((v[ordr], runiform(rows(ordr), 1)), (1, 2))
+					rk = J(rows(ordr), 1, .)
+					rk[o] = (1::rows(ordr))
+					for (k = 1; k <= rows(ordr); k++) {
+						Yall[(t - 1) * n + i, ordr[k]] = rk[k]
+						YLt[i, rk[k]] = ordr[k]
+					}
 				}
 			}
+			YLall = YLall \ YLt
 		}
 	}
 	if (fam == 2) {
-		v = sort(select(vec(Y), vec(Y) :< .), 1)
+		v = sort(select(vec(Yall), vec(Yall) :< .), 1)
 		uY = v[1]
 		for (k = 2; k <= rows(v); k++) if (v[k] != uY[rows(uY)]) uY = uY \ v[k]
 		K = rows(uY)
-		for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
-			if (Y[i, j] < .) {
-				for (k = 1; k <= K; k++) if (uY[k] == Y[i, j]) {
-					Y[i, j] = k
+		for (i = 1; i <= rows(Yall); i++) for (j = 1; j <= n; j++) {
+			if (Yall[i, j] < .) {
+				for (k = 1; k <= K; k++) if (uY[k] == Yall[i, j]) {
+					Yall[i, j] = k
 					break
 				}
 			}
 		}
+	}
+	if (fam == 7) {
+		if (any(select(vec(Yall), vec(Yall) :< .) :< 0) | any(select(vec(Yall), vec(Yall) :< .) :!= floor(select(vec(Yall), vec(Yall) :< .)))) _error(3200, "nwame: the Poisson family needs non-negative integer counts")
 	}
 	// priors
 	nu0 = (pr[1] > 0 ? pr[1] : 1)
 	s20 = (pr[2] > 0 ? pr[2] : 1)
 	asp = (pr[3] >= 0 ? pr[3] : 1)
 	q = 2 * R
-	nexp = sum(Y :< .)
-	if (fam == 0 | fam == 6) {
-		g = (pr[6] > 0 ? pr[6] : nexp * variance(select(vec(Y), vec(Y) :< .)) * (fam == 6 ? 4 : 1))
+	nexp = sum(Yall :< .)
+	if (isn) {
+		if (fam == 7) v = ln(select(vec(Yall), vec(Yall) :< .) :+ 1)
+		else v = select(vec(Yall), vec(Yall) :< .)
+		g = (pr[6] > 0 ? pr[6] : nexp * variance(v) * (fam == 6 ? 4 : 1))
 		Sab0 = I(2)
 		Suv0 = I(max((q, 1)))
 		eta0 = 4
@@ -2255,37 +2276,37 @@ void LsmAme(real matrix Y0, real matrix X, real scalar fam, real scalar R, real 
 	}
 	else {
 		ymode = .
-		v = select(vec(Y), vec(Y) :< .)
+		v = select(vec(Yall), vec(Yall) :< .)
 		uYm = sort(v, 1)
 		// the most frequent value (the first of equal frequencies)
 		{
-			real scalar bestc, c, t
+			real scalar bestc, c, tt
 			bestc = 0
-			t = 1
-			while (t <= rows(uYm)) {
+			tt = 1
+			while (tt <= rows(uYm)) {
 				c = 1
-				while (t + c <= rows(uYm)) {
-					if (uYm[t + c] == uYm[t]) c++
+				while (tt + c <= rows(uYm)) {
+					if (uYm[tt + c] == uYm[tt]) c++
 					else break
 				}
 				if (c > bestc) {
 					bestc = c
-					ymode = uYm[t]
+					ymode = uYm[tt]
 				}
-				t = t + c
+				tt = tt + c
 			}
 		}
-		YB = (Y :!= ymode) :/ (Y :< .)
+		YB = (Yall :!= ymode) :/ (Yall :< .)
 		ybar = mean(select(vec(YB), vec(YB) :< .))
 		mu = invnormal(ybar)
 		Ep = (YB :- ybar) :/ normalden(invnormal(ybar))
-		for (i = 1; i <= n; i++) Ep[i, i] = 0
+		for (t = 1; t <= T; t++) for (i = 1; i <= n; i++) Ep[(t - 1) * n + i, i] = 0
 		a = J(n, 1, 0)
 		b = J(n, 1, 0)
 		for (i = 1; i <= n; i++) {
-			v = Ep[i, .]'
+			v = vec(Ep[(i :+ n * (0::(T - 1))), .])
 			a[i] = (any(v :< .) ? mean(select(v, v :< .)) : 0)
-			v = Ep[., i]
+			v = vec(Ep[., i])
 			b[i] = (any(v :< .) ? mean(select(v, v :< .)) : 0)
 		}
 		vscale = 0.5 * (variance(a) + variance(b))
@@ -2298,118 +2319,163 @@ void LsmAme(real matrix Y0, real matrix X, real scalar fam, real scalar R, real 
 		g = (pr[6] > 0 ? pr[6] : nexp)
 	}
 	if (rows(sab0in) == 2) Sab0 = sab0in
+	if (rep) {
+		// ame_rep: fixed priors Sab ~ IW(I, 4 + n), Suv ~ IW(I, n + R + 2), beta ~ N(0, (mean XX / n^2)^-1)
+		Sab0 = I(2) / 4
+		eta0 = 4
+		Suv0 = I(max((q, 1))) / (R + 2)
+		kappa0 = R + 2
+	}
 	// design summaries (all n^2 cells, as amen's precomputeX)
-	mX = J(n * n, p, 0)
-	for (k = 1; k <= p; k++) mX[., k] = vec(X[((k - 1) * n + 1)..(k * n), .]')
-	XX = cross(mX, mX)
 	iV0 = J(0, 0, .)
+	XX = J(p, p, 0)
+	for (t = 1; t <= T; t++) {
+		mX = J(n * n, p, 0)
+		for (k = 1; k <= p; k++) mX[., k] = vec(X[(((t - 1) * p + k - 1) * n + 1)..(((t - 1) * p + k) * n), .]')
+		XX = XX + cross(mX, mX) / T
+	}
 	if (p > 0) {
-		iV0 = XX / g + diag(diagonal(XX)) / g^2
-		if (hasint) {
-			V0 = invsym(iV0)
-			V0[1, 1] = V0[1, 1] + sqrt(g) - g / n^2
-			iV0 = invsym(V0)
+		if (rep) iV0 = XX / n^2
+		else {
+			iV0 = XX / g + diag(diagonal(XX)) / g^2
+			if (hasint) {
+				V0 = invsym(iV0)
+				V0[1, 1] = V0[1, 1] + sqrt(g) - g / n^2
+				iV0 = invsym(V0)
+			}
 		}
 	}
-	// start values
-	Z = J(n, n, .)
-	if (fam == 0) Z = Y
-	else if (fam == 6) {
-		Z = Y
-		v = select(vec(Y), (vec(Y) :< .) :& (vec(Y) :> 0))
-		dn = sqrt(variance(v))
-		for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) if (Y[i, j] < . & Y[i, j] <= 0 & i != j) Z[i, j] = invnormal(runiform(1, 1) * 0.5) * 2 * dn
-	}
-	else if (fam == 1) {
-		Z = colshape(lsm_zscores(vec(Y')), n)
-		mx = -1e300
-		mn = 1e300
-		for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
-			if (Y[i, j] == 0 & Z[i, j] > mx) mx = Z[i, j]
-			if (Y[i, j] == 1 & Z[i, j] < mn) mn = Z[i, j]
+	// start values, network by network
+	Zall = J(0, n, .)
+	for (t = 1; t <= T; t++) {
+		Y = Yall[((t - 1) * n + 1)..(t * n), .]
+		odobs = ODOBS[., t]
+		Z = J(n, n, .)
+		if (fam == 0) Z = Y
+		else if (fam == 7) Z = ln(Y :+ 1)
+		else if (fam == 6) {
+			Z = Y
+			v = select(vec(Y), (vec(Y) :< .) :& (vec(Y) :> 0))
+			dn = sqrt(variance(v))
+			for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) if (Y[i, j] < . & Y[i, j] <= 0 & i != j) Z[i, j] = invnormal(runiform(1, 1) * 0.5) * 2 * dn
 		}
-		Z = Z :- 0.5 * (mx + mn)
-	}
-	else if (fam == 2) Z = colshape(lsm_zscores(vec(Y')), n)
-	else if (fam == 5) {
-		for (i = 1; i <= n; i++) Z[i, .] = lsm_zscores(Y[i, .]')'
-	}
-	else { // 3, 4
+		else if (fam == 1) {
+			Z = colshape(lsm_zscores(vec(Y')), n)
+			mx = -1e300
+			mn = 1e300
+			for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
+				if (Y[i, j] == 0 & Z[i, j] > mx) mx = Z[i, j]
+				if (Y[i, j] == 1 & Z[i, j] < mn) mn = Z[i, j]
+			}
+			Z = Z :- 0.5 * (mx + mn)
+		}
+		else if (fam == 2) Z = colshape(lsm_zscores(vec(Y')), n)
+		else if (fam == 5) {
+			for (i = 1; i <= n; i++) Z[i, .] = lsm_zscores(Y[i, .]')'
+		}
+		else { // 3, 4
+			for (i = 1; i <= n; i++) {
+				v = lsm_zscores(Y[i, .]')
+				ordr = selectindex((Y[i, .]' :< .) :& (Y[i, .]' :> 0))
+				if (rows(ordr) > 0) {
+					if (min(v[ordr]) < 0) v[ordr] = v[ordr] :- min(v[ordr]) :+ 0.001
+				}
+				if (rows(ordr) < odmax[i]) {
+					ib = selectindex((Y[i, .]' :< .) :& (Y[i, .]' :== 0))
+					if (rows(ib) > 0) if (max(v[ib]) > 0) v[ib] = v[ib] :- max(v[ib]) :- 0.001
+				}
+				Z[i, .] = v'
+			}
+		}
+		mu = mean(select(vec(Z), vec(Z) :< .))
+		a = J(n, 1, 0)
+		b = J(n, 1, 0)
 		for (i = 1; i <= n; i++) {
-			v = lsm_zscores(Y[i, .]')
-			ordr = selectindex((Y[i, .]' :< .) :& (Y[i, .]' :> 0))
-			if (rows(ordr) > 0) {
-				if (min(v[ordr]) < 0) v[ordr] = v[ordr] :- min(v[ordr]) :+ 0.001
+			v = Z[i, .]'
+			a[i] = (any(v :< .) ? mean(select(v, v :< .)) : 0)
+			v = Z[., i]
+			b[i] = (any(v :< .) ? mean(select(v, v :< .)) : 0)
+		}
+		ZA = mu :+ a * J(1, n, 1) + J(n, 1, 1) * b'
+		for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) if (Z[i, j] >= .) Z[i, j] = ZA[i, j]
+		Zall = Zall \ Z
+	}
+	if (!rep) {
+		// one network: amen's start values from the regression of Z on the design
+		Z = Zall
+		beta = J(p, 1, 0)
+		if (p > 0) beta = invsym(XX + I(p)) * cross(mX, vec(Z'))
+		E = Z
+		for (k = 1; k <= p; k++) E = E - beta[k] * X[((k - 1) * n + 1)..(k * n), .]
+		a = rowsum(E) / n * rvar
+		b = colsum(E)' / n * cvar
+		Sab = J(2, 2, 0)
+		if (rvar & cvar) Sab = (variance(a), cov2(a, b) \ cov2(a, b), variance(b))
+		else if (rvar) Sab[1, 1] = variance(a)
+		else if (cvar) Sab[2, 2] = variance(b)
+		if (rvar == 0) Sab[1, 1] = 1
+		if (cvar == 0) Sab[2, 2] = 1
+		Sab = Sab + 1e-6 * I(2)
+		E = E - a * J(1, n, 1) - J(n, 1, 1) * b'
+		s2 = 1
+		if (isn) s2 = mean(vec(E :^ 2))
+		rho = 0
+		if (dcor) {
+			real colvector eu, el
+			eu = J(0, 1, .)
+			el = J(0, 1, .)
+			for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) {
+				eu = eu \ E[i, j]
+				el = el \ E[j, i]
 			}
-			if (rows(ordr) < odmax[i]) {
-				ib = selectindex((Y[i, .]' :< .) :& (Y[i, .]' :== 0))
-				if (rows(ib) > 0) if (max(v[ib]) > 0) v[ib] = v[ib] :- max(v[ib]) :- 0.001
+			rho = max((-0.9, min((0.9, cov2(eu, el) / sqrt(variance(eu) * variance(el))))))
+		}
+		U = J(n, R, 0)
+		V = J(n, R, 0)
+		if (R > 0) {
+			Vt = J(0, 0, .)
+			sv = J(0, 1, .)
+			svd(E, ZZ, sv, Vt)
+			for (k = 1; k <= R; k++) {
+				U[., k] = ZZ[., k] * sqrt(sv[k])
+				V[., k] = Vt[k, .]' * sqrt(sv[k])
 			}
-			Z[i, .] = v'
 		}
 	}
-	mu = mean(select(vec(Z), vec(Z) :< .))
-	a = J(n, 1, 0)
-	b = J(n, 1, 0)
-	for (i = 1; i <= n; i++) {
-		v = Z[i, .]'
-		a[i] = (any(v :< .) ? mean(select(v, v :< .)) : 0)
-		v = Z[., i]
-		b[i] = (any(v :< .) ? mean(select(v, v :< .)) : 0)
-	}
-	ZA = mu :+ a * J(1, n, 1) + J(n, 1, 1) * b'
-	for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) if (Z[i, j] >= .) Z[i, j] = ZA[i, j]
-	beta = J(p, 1, 0)
-	if (p > 0) beta = invsym(XX + I(p)) * cross(mX, vec(Z'))
-	E = Z
-	for (k = 1; k <= p; k++) E = E - beta[k] * X[((k - 1) * n + 1)..(k * n), .]
-	a = rowsum(E) / n * rvar
-	b = colsum(E)' / n * cvar
-	Sab = J(2, 2, 0)
-	if (rvar & cvar) {
-		Sab = (variance(a), cov2(a, b) \ cov2(a, b), variance(b))
-	}
-	else if (rvar) Sab[1, 1] = variance(a)
-	else if (cvar) Sab[2, 2] = variance(b)
-	if (rvar == 0) Sab[1, 1] = 1
-	if (cvar == 0) Sab[2, 2] = 1
-	Sab = Sab + 1e-6 * I(2)
-	E = E - a * J(1, n, 1) - J(n, 1, 1) * b'
-	s2 = 1
-	if (fam == 0 | fam == 6) s2 = mean(vec(E :^ 2))
-	rho = 0
-	if (dcor) {
-		real colvector eu, el
-		eu = J(0, 1, .)
-		el = J(0, 1, .)
-		for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) {
-			eu = eu \ E[i, j]
-			el = el \ E[j, i]
-		}
-		rho = max((-0.9, min((0.9, cov2(eu, el) / sqrt(variance(eu) * variance(el))))))
-	}
-	U = J(n, R, 0)
-	V = J(n, R, 0)
-	if (R > 0) {
-		Vt = J(0, 0, .)
-		sv = J(0, 1, .)
-		svd(E, ZZ, sv, Vt)
-		for (k = 1; k <= R; k++) {
-			U[., k] = ZZ[., k] * sqrt(sv[k])
-			V[., k] = Vt[k, .]' * sqrt(sv[k])
-		}
+	else {
+		// ame_rep: beta = 0, the row and column means of the last network, s2 = 1, rho = 0, U = V = 0
+		beta = J(p, 1, 0)
+		Z = Zall[((T - 1) * n + 1)..(T * n), .]
+		a = rowsum(Z) / n * rvar
+		b = colsum(Z)' / n * cvar
+		Sab = J(2, 2, 0)
+		if (rvar & cvar) Sab = (variance(a), cov2(a, b) \ cov2(a, b), variance(b))
+		else if (rvar) Sab[1, 1] = variance(a)
+		else if (cvar) Sab[2, 2] = variance(b)
+		if (rvar == 0) Sab[1, 1] = 1
+		if (cvar == 0) Sab[2, 2] = 1
+		Sab = Sab + 1e-6 * I(2)
+		s2 = 1
+		rho = 0
+		U = J(n, R, 0)
+		V = J(n, R, 0)
 	}
 	Suv = I(max((q, 1)))
+	if (sym & R > 0 & !rep) {
+		// the first R eigenvalues (in absolute value) of the symmetric residual start the model: V = U diag(+-1) as amen's svd start
+	}
 	// the block for the plugin
-	blob = (LSM_PROTOCOL_NEEDED() \ n \ fam \ R \ p \ rvar \ cvar \ dcor \ nscan \ burn \ odens \ seed \ nu0 \ s20 \ asp \ eta0 \ kappa0 \ ymx \ K \ 0)
+	blob = (LSM_PROTOCOL_NEEDED() \ n \ fam \ R \ p \ rvar \ cvar \ dcor \ nscan \ burn \ odens \ seed \ nu0 \ s20 \ asp \ eta0 \ kappa0 \ ymx \ K \ 0 \ T \ sym \ rep \ 0)
 	if (p > 0) blob = blob \ vec(iV0') \ J(p, 1, 0)
 	blob = blob \ vec(Sab0') \ (q > 0 ? vec(Suv0') : J(0, 1, .)) \ s2 \ rho \ vec(Sab') \ (q > 0 ? vec(Suv') : J(0, 1, .)) \ beta \ a \ b \ (R > 0 ? vec(U') \ vec(V') : J(0, 1, .))
-	blob = blob \ vec(Z') \ vec(editmissing(Y, -1e300)') \ odmax \ odobs
-	if (ymx > 0) blob = blob \ vec(YL')
+	for (t = 1; t <= T; t++) blob = blob \ vec(Zall[((t - 1) * n + 1)..(t * n), .]')
+	for (t = 1; t <= T; t++) blob = blob \ vec(editmissing(Yall[((t - 1) * n + 1)..(t * n), .], -1e300)')
+	blob = blob \ odmax \ vec(ODOBS)
+	if (ymx > 0) for (t = 1; t <= T; t++) blob = blob \ vec(YLall[((t - 1) * n + 1)..(t * n), .]')
 	if (K > 0) blob = blob \ uY
-	for (k = 1; k <= p; k++) blob = blob \ vec(X[((k - 1) * n + 1)..(k * n), .]')
+	for (t = 1; t <= T; t++) for (k = 1; k <= p; k++) blob = blob \ vec(X[(((t - 1) * p + k - 1) * n + 1)..(((t - 1) * p + k) * n), .]')
 	nsave = floor((burn + nscan) / odens) - floor(burn / odens)
-	nout = nsave * (p + 5) + 2 * n + 2 * n * n + n * n + 2 * n * R
+	nout = nsave * (p + 5) + 2 * n + n * n + 2 * T * n * n + 2 * n * R
 	N.open()
 	N.L = 0
 	N.append(blob)
@@ -2421,29 +2487,65 @@ void LsmAme(real matrix Y0, real matrix X, real scalar fam, real scalar R, real 
 		exit(498)
 	}
 	l = 0
-	__nwame_dr = colshape(res[(l + 1)..(l + nsave * (p + 5))]', p + 5)
+	Dd = colshape(res[(l + 1)..(l + nsave * (p + 5))]', p + 5)
 	l = l + nsave * (p + 5)
+	peff = p
+	if (sym & npr > 0) {
+		// the coefficient of a node covariate is the average of its row and column coefficient (amen)
+		real matrix Dn
+		peff = p - npr
+		Dn = Dd[., 1..hasint]
+		Dn = Dn, (Dd[., (hasint + 1)..(hasint + npr)] + Dd[., (hasint + npr + 1)..(hasint + 2 * npr)]) / 2
+		if (p > hasint + 2 * npr) Dn = Dn, Dd[., (hasint + 2 * npr + 1)..p]
+		Dd = Dn, Dd[., (p + 1)..(p + 5)]
+	}
+	__nwame_dr = Dd
+	st_numscalar(nm[12], peff)
 	st_matrix(nm[2], res[(l + 1)..(l + n)] / nsave)
 	l = l + n
 	st_matrix(nm[3], res[(l + 1)..(l + n)] / nsave)
 	l = l + n
 	st_matrix(nm[4], colshape(res[(l + 1)..(l + n * n)]', n) / nsave)
 	l = l + n * n
-	tmp = colshape(res[(l + 1)..(l + n * n)]', n) / nsave
-	for (i = 1; i <= n; i++) tmp[i, i] = .
-	if (fam == 2) tmp = tmp
+	tmp = colshape(res[(l + 1)..(l + T * n * n)]', n) / nsave
+	for (t = 1; t <= T; t++) for (i = 1; i <= n; i++) tmp[(t - 1) * n + i, i] = .
 	st_matrix(nm[5], tmp)
-	l = l + n * n
-	st_matrix(nm[6], colshape(res[(l + 1)..(l + n * n)]', n))
-	l = l + n * n
+	l = l + T * n * n
+	st_matrix(nm[6], colshape(res[(l + 1)..(l + T * n * n)]', n))
+	l = l + T * n * n
 	if (R > 0) {
 		st_matrix(nm[7], colshape(res[(l + 1)..(l + n * R)]', R))
 		l = l + n * R
 		st_matrix(nm[8], colshape(res[(l + 1)..(l + n * R)]', R))
 	}
 	st_numscalar(nm[9], nsave)
-	st_matrix(nm[10], Y)
+	st_matrix(nm[10], Yall)
 	st_matrix(nm[11], (K > 0 ? uY : J(1, 1, 0)))
+}
+
+// 1 if the n x n networks stacked in Y are not symmetric (observed dyads only)
+real scalar lsm_ame_asym(real matrix Y, real scalar n)
+{
+	real scalar t, i, j
+
+	for (t = 1; t <= rows(Y) / n; t++) for (i = 1; i <= n; i++) for (j = i + 1; j <= n; j++) {
+		if (Y[(t - 1) * n + i, j] < . & Y[(t - 1) * n + j, i] < .) if (Y[(t - 1) * n + i, j] != Y[(t - 1) * n + j, i]) return(1)
+	}
+	return(0)
+}
+
+// the R eigenvectors and eigenvalues of the largest absolute eigenvalue of the symmetric matrix M (amen: U and L of a symmetric fit)
+void lsm_ame_symeig(real matrix M, real scalar R, string scalar nu, string scalar nl)
+{
+	real matrix EV
+	real rowvector ev
+	real colvector o
+
+	symeigensystem(0.5 * (M + M'), EV, ev)
+	o = order(-abs(ev'), 1)
+	o = o[1..R]
+	st_matrix(nu, EV[., o'])
+	st_matrix(nl, ev[o'])
 }
 
 // summaries of the draws of nwame: DR = nsave x (p + 5); B (1 x p means), V (p x p covariance), T (p x 5: mean, sd, mcse, 2.5%, 97.5%), VCm (5 x 5 for va cab vb rho ve), BETA (draws of beta), VC (draws of the variance parameters)

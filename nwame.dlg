@@ -1,0 +1,206 @@
+/* nwame.dlg - dialog of nwame (additive and multiplicative effects model of the R package amen). */
+VERSION 14.0
+INCLUDE _std_small
+SYNCHRONOUS_ONLY
+HELP hlp1, view("help nwame")
+OK ok1, label("OK")
+CANCEL can1, label("Cancel")
+SUBMIT sub1, label("Submit")
+RESET res1
+POSITION 10 10 600 690
+
+SCRIPT PREINIT
+BEGIN
+	program initialize
+END
+
+DIALOG main, title("nwame - Additive and multiplicative effects model")
+BEGIN
+  TEXT tx_net 20 12 260 ., label("Network:")
+  COMBOBOX cb_net 290 12 200 ., dropdown contents(netlist) nomem
+  TEXT tx_more 20 38 260 ., label("Further networks (replicated networks):")
+  EDIT ed_more 290 38 290 ., nomem
+  GROUPBOX gb_mod 10 66 580 190, label("Model")
+  TEXT tx_fam 20 86 260 ., label("Family:")
+  COMBOBOX cb_fam 290 86 200 ., dropdownlist contents(l_fam) values(l_fam_v) nomem
+  TEXT tx_r 20 112 260 ., label("Multiplicative dimensions (u_i'v_j):")
+  SPINNER sp_r 290 112 70 ., default(0) min(0) max(10) nomem
+  CHECKBOX cx_sym 20 138 270 ., label("symmetric network (symmetric)")
+  CHECKBOX cx_nonv 300 138 280 ., label("no node effects, symmetric only (nonvar)")
+  CHECKBOX cx_norv 20 160 270 ., label("no sender effects (norvar)")
+  CHECKBOX cx_nocv 300 160 280 ., label("no receiver effects (nocvar)")
+  CHECKBOX cx_nodc 20 182 270 ., label("no dyad correlation (nodcor)")
+  CHECKBOX cx_nocon 300 182 280 ., label("no intercept (noconstant)")
+  CHECKBOX cx_rep 20 204 270 ., label("replicated-networks model (replicated)")
+  TEXT tx_od 20 228 260 ., label("Maximum ties of a row (cbin, frn; 0 = observed):")
+  SPINNER sp_od 290 228 70 ., default(0) min(0) max(100000) nomem
+  GROUPBOX gb_cov 10 264 580 142, label("Covariates")
+  TEXT tx_rc 20 284 260 ., label("Sender variables (rowcov):")
+  VARLIST vl_rc 290 284 290 ., nomem
+  TEXT tx_cc 20 310 260 ., label("Receiver variables (colcov):")
+  VARLIST vl_cc 290 310 290 ., nomem
+  TEXT tx_ec 20 336 260 ., label("Edge covariates (networks or matrices):")
+  EDIT ed_ec 290 336 290 ., nomem
+  TEXT tx_tv 20 362 260 ., label("Edge covariates per network (stems):")
+  EDIT ed_tv 290 362 290 ., nomem
+  GROUPBOX gb_mc 10 414 580 112, label("Sampler")
+  TEXT tx_ns 20 434 130 ., label("Scans after burn-in:")
+  SPINNER sp_ns 150 434 110 ., default(10000) min(10) max(100000000) nomem
+  TEXT tx_bu 300 434 130 ., label("Burn-in scans:")
+  SPINNER sp_bu 440 434 110 ., default(500) min(0) max(100000000) nomem
+  TEXT tx_od2 20 462 130 ., label("Keep every:")
+  SPINNER sp_de 150 462 110 ., default(25) min(1) max(100000) nomem
+  TEXT tx_seed 300 462 130 ., label("Seed:")
+  EDIT ed_seed 440 462 110 ., nomem
+  TEXT tx_sd 20 492 130 ., label("Save the draws in:")
+  FILE fi_sd 150 492 410 ., save label("Browse...") filter("Stata data (*.dta)|*.dta|All (*.*)|*.*") nomem
+  GROUPBOX gb_pr 10 534 580 112, label("Priors (blank = defaults of amen)")
+  TEXT tx_nu 20 554 130 ., label("Error variance nu0:")
+  EDIT ed_nu 150 554 110 ., nomem
+  TEXT tx_s2 300 554 130 ., label("Error variance s20:")
+  EDIT ed_s2 440 554 110 ., nomem
+  TEXT tx_et 20 582 130 ., label("Sender/receiver eta0:")
+  EDIT ed_et 150 582 110 ., nomem
+  TEXT tx_ka 300 582 130 ., label("Multiplicative kappa0:")
+  EDIT ed_ka 440 582 110 ., nomem
+  TEXT tx_g 20 610 130 ., label("Prior scale g:")
+  EDIT ed_g 150 610 110 ., nomem
+END
+
+LIST l_fam
+BEGIN
+	normal (nrm)
+	tobit (tob)
+	binary probit (bin)
+	ordinal (ord)
+	censored binary (cbin)
+	fixed rank nomination (frn)
+	row rank likelihood (rrl)
+	Poisson (poi)
+END
+
+LIST l_fam_v
+BEGIN
+	nrm
+	tob
+	bin
+	ord
+	cbin
+	frn
+	rrl
+	poi
+END
+
+LIST netlist
+BEGIN
+	// populated at runtime by _nwdialog.ado
+END
+
+PROGRAM initialize
+BEGIN
+	put "_nwdialog nwame"
+	stata hidden immediate
+END
+
+PROGRAM command
+BEGIN
+	if main.cb_net.iseq(" ") | main.cb_net.iseq("") {
+		stopbox stop "Choose a network."
+	}
+	if main.cb_fam.iseq("") {
+		stopbox stop "Choose the family."
+	}
+	if main.ed_seed.isneq("") & !main.ed_seed.isnumlist() {
+		stopbox stop "Seed: enter an integer."
+	}
+	if main.ed_nu.isneq("") & !main.ed_nu.isnumlist() {
+		stopbox stop "nu0: enter a positive number."
+	}
+	if main.ed_s2.isneq("") & !main.ed_s2.isnumlist() {
+		stopbox stop "s20: enter a positive number."
+	}
+	if main.ed_et.isneq("") & !main.ed_et.isnumlist() {
+		stopbox stop "eta0: enter a positive number."
+	}
+	if main.ed_ka.isneq("") & !main.ed_ka.isnumlist() {
+		stopbox stop "kappa0: enter a positive number."
+	}
+	if main.ed_g.isneq("") & !main.ed_g.isnumlist() {
+		stopbox stop "g: enter a positive number."
+	}
+	put "nwame " main.cb_net
+	if main.ed_more.isneq("") {
+		put " " main.ed_more
+	}
+	put ", family(" main.cb_fam ")"
+	if !main.sp_r.isdefault() {
+		put " r(" main.sp_r ")"
+	}
+	if main.cx_sym {
+		put " symmetric"
+	}
+	if main.cx_nonv {
+		put " nonvar"
+	}
+	if main.cx_norv {
+		put " norvar"
+	}
+	if main.cx_nocv {
+		put " nocvar"
+	}
+	if main.cx_nodc {
+		put " nodcor"
+	}
+	if main.cx_nocon {
+		put " noconstant"
+	}
+	if main.cx_rep {
+		put " replicated"
+	}
+	if main.sp_od {
+		put " odmax(" main.sp_od ")"
+	}
+	if main.vl_rc.isneq("") {
+		put " rowcov(" main.vl_rc ")"
+	}
+	if main.vl_cc.isneq("") {
+		put " colcov(" main.vl_cc ")"
+	}
+	if main.ed_ec.isneq("") {
+		put " edgecov(" main.ed_ec ")"
+	}
+	if main.ed_tv.isneq("") {
+		put " tvedgecov(" main.ed_tv ")"
+	}
+	if !main.sp_ns.isdefault() {
+		put " nscan(" main.sp_ns ")"
+	}
+	if !main.sp_bu.isdefault() {
+		put " burn(" main.sp_bu ")"
+	}
+	if !main.sp_de.isdefault() {
+		put " odens(" main.sp_de ")"
+	}
+	if main.ed_seed.isneq("") {
+		put " seed(" main.ed_seed ")"
+	}
+	if main.fi_sd.isneq("") {
+		put " savedraws(" main.fi_sd ")"
+	}
+	if main.ed_nu.isneq("") {
+		put " nu0(" main.ed_nu ")"
+	}
+	if main.ed_s2.isneq("") {
+		put " s20(" main.ed_s2 ")"
+	}
+	if main.ed_et.isneq("") {
+		put " eta0(" main.ed_et ")"
+	}
+	if main.ed_ka.isneq("") {
+		put " kappa0(" main.ed_ka ")"
+	}
+	if main.ed_g.isneq("") {
+		put " g(" main.ed_g ")"
+	}
+	stata
+END

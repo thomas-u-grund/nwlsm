@@ -1,0 +1,39 @@
+. nwsummarize ame1
+--------------------------------------------------
+   Network name:  ame1
+   Network id:  1
+   Directed: true
+   Valued: false
+   Two-mode: false
+   Nodes: 40
+   Selfloop: false
+   Arcs: 511
+   Minimum value:  0
+   Maximum value:  1
+   Density:  .328
+   Mean outdegree:  12.78
+   Temporal: false
+
+. nwsummarize cnt
+--------------------------------------------------
+   Network name:  cnt
+   Network id:  5
+   Directed: true
+   Valued: true
+   Two-mode: false
+   Nodes: 40
+   Selfloop: false
+   Arcs: 963
+   Minimum value:  0
+   Maximum value:  48
+   Density:  .617
+   Mean outdegree:  24.07
+   Temporal: false
+   (valued network: edges and density count every tie with a non-zero value; minimum and
+   maximum are tie values)
+
+. summarize x
+
+    Variable |        Obs        Mean    Std. dev.       Min        Max
+-------------+---------------------------------------------------------
+           x |         40    -.136118    1.052137  -2.499617   2.238256
