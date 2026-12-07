@@ -84,6 +84,12 @@ program nwame, eclass
 		}
 		mata: __nwame_y = __nwame_y \ *(`__nt`k'netobj'->get_matrix())
 	}
+	mata: st_local("__nobs", strofreal(sum(__nwame_y :< .) - sum(diagonal(__nwame_y[1..`n', .]) :< .)))
+	if `__nobs' < 2 {
+		capture mata: mata drop __nwame_y
+		di as error "the network has no observed ties (all dyads are missing)"
+		exit 416
+	}
 	if `sym' {
 		mata: st_local("__asym", strofreal(lsm_ame_asym(__nwame_y, `n')))
 		if `__asym' {

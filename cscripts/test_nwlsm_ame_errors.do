@@ -19,6 +19,17 @@ capture nwame e1, family(bin) nonvar
 assert _rc == 198
 capture nwame e1, family(bin) tvedgecov(zz)
 assert _rc == 198
+* a valued network whose dyads are all missing is a clear error, not a failure of the estimates post
+preserve
+clear
+set obs 8
+forvalues j = 1/8 {
+	generate double m`j' = .
+}
+nwset m1-m8, name(allmiss) directed
+capture nwame allmiss, family(nrm)
+assert _rc == 416
+restore
 capture nwame e1, family(tob) replicated
 assert _rc == 198
 capture nwame e1, family(bin) nscan(5)

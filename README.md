@@ -6,7 +6,7 @@ Latent space models for networks in Stata, fitted by MCMC with a native C plugin
 `nwcommands` (3.26.0 or later). Free software, GPL-3. Follows the latent space model of Hoff, Raftery and Handcock (2002) as implemented in
 the R package latentnet; a later stage adds the latent space model for social influence of Sweet and Adhikari (2020).
 
-Status: development, not released. Implemented: the Euclidean and bilinear latent space models (`nwlsm netname, dim() edgecov() absdiff() sender receiver sociality bilinear`),
+Status: released (see CHANGELOG.md). Implemented: the Euclidean and bilinear latent space models (`nwlsm netname, dim() edgecov() absdiff() sender receiver sociality bilinear`),
 binary and valued (Poisson, binomial, normal: `family() trials()`) undirected and directed networks, random sender, receiver and sociality effects, latent clusters (`clusters()`), parallel chains with Gelman-Rubin diagnostics and threads (`chains()`, `threads()`),
 minimum Kullback-Leibler positions, `estat positions | mcmcdiag | clusters | predict | gof | ppcheck | bic`, `nwlsmselect` (number of clusters by BIC as latentnet), `nwlsmplot` and dialogs, validated against latentnet (see `cscripts/`).
 The latent space model for social influence of Sweet and Adhikari (2020) is implemented as an option of the same command: `nwlsm netname, influence(outcome lagged_outcome [covariates]) neighbors(#) weight(invdist|expdist)` fits the tie model and a linear model for an actor-level outcome whose
