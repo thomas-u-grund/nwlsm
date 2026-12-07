@@ -85,7 +85,8 @@ real scalar lsmt_ll(real matrix y, real scalar dir, real matrix X, real rowvecto
 		if (opt[1]) eta = eta + E[i, 1]
 		if (opt[2]) eta = eta + E[j, 2]
 		if (opt[3]) eta = eta + E[i, 3] + E[j, 3]
-		if (opt[4]) lt = -sum(Z[i, .] :* Z[j, .])
+		if (opt[4] == 1) lt = -sum(Z[i, .] :* Z[j, .])
+		else if (opt[4] == 2) lt = sum((Z[i, .] - Z[j, .]) :^ 2)
 		else lt = sqrt(sum((Z[i, .] - Z[j, .]) :^ 2))
 		eta = eta - lt
 		t = t + y[i, j] * eta - ln(1 + exp(eta))

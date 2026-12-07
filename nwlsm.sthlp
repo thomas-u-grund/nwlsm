@@ -67,6 +67,10 @@ A two-mode network is fitted as latentnet fits a bipartite network: the actors o
 {synopt :{opt soc:iality}}random sociality effect for every actor, added to both ends of a tie (undirected and directed networks){p_end}
 {synopt :{opt sendervar(#)}, {opt senderdf(#)}}scale (default 1) and degrees of freedom (default 3) of the prior of the sender variance; likewise {opt receivervar()}, {opt receiverdf()}, {opt socialityvar()}, {opt socialitydf()}{p_end}
 {synopt :{opt bil:inear}}bilinear (inner-product) latent term instead of the distance{p_end}
+{synopt :{opt euclidean2}}squared Euclidean distance as the latent term (latentnet's {cmd:euclidean2}){p_end}
+{synopt :{opt priormean(spec)}}prior means of coefficients, {it:name # name # ...} (latentnet's {cmd:beta.mean}); default 0{p_end}
+{synopt :{opt priorvar(spec)}}prior variances of coefficients, {it:name # name # ...} (latentnet's {cmd:beta.var}); default 9{p_end}
+{synopt :{opt noadjustvar}}do not divide a given {opt priorvar()} by the mean square of the covariate (latentnet's {cmd:adjust.beta.var = FALSE}){p_end}
 {synopt :{opt clus:ters(#)}}number of latent clusters, 2 to 12 (latentnet's {cmd:G}); default none{p_end}
 {synopt :{opt inf:luence(varlist)}}latent space model for social influence: the outcome, the lagged outcome and any other regressors (variables with one observation per actor){p_end}
 {synopt :{opt nei:ghbors(#)}}influence model: number of nearest actors in the latent space whose lagged outcomes act on an actor; default {cmd:0}, all other actors{p_end}
@@ -98,7 +102,7 @@ logit P(y_ij = 1) = b_0 + b_1 x_ij1 + ... + b_k x_ijk + s_i + r_j + o_i + o_j - 
 
 {pstd}
 where |.| is the Euclidean distance and s_i, r_j and o_i are the optional random sender, receiver and sociality effects. With {opt bilinear} the last term is
-replaced by the inner product z_i'z_j, which is added to the log odds. Actors that are close in the latent space (or point in the same direction in the bilinear model)
+replaced by the inner product z_i'z_j, which is added to the log odds; with {opt euclidean2} it is the squared distance |z_i - z_j|^2, as in latentnet's {cmd:euclidean2}. Actors that are close in the latent space (or point in the same direction in the bilinear model)
 are more likely to be tied; ties are independent given the positions. For an undirected network every pair counts once. The posterior is sampled by Markov chain Monte
 Carlo in a compiled (C) plugin: a random-walk Metropolis-Hastings update of one position at a time, of one random effect at a time and of each coefficient in turn,
 and Gibbs updates of the variances of the positions and of the random effects.
@@ -145,7 +149,7 @@ The weights change with the positions, so the outcome also informs the positions
 Sampler: the positions are updated one actor at a time by random-walk Metropolis-Hastings, whose acceptance ratio contains the change of the log likelihood of the ties and of all outcomes
 (the weights of the actor who moves and its weight in the others' means); coefficients of the outcome equation and error variance are drawn by Gibbs steps given the weights (the conditional distributions are a normal and an inverse gamma
 distribution). Priors: outcome coefficients N(0, {opt obvar()}), error variance inverse gamma with shape and rate {opt osigma()}. The network part (coefficients, effects, clusters, family, priors) is the model described above. The influence
-model needs the Euclidean distance; it cannot be combined with {opt bilinear}.
+model needs the Euclidean distance; it cannot be combined with {opt bilinear} or {opt euclidean2}.
 
 {pstd}
 Differences from Sweet and Adhikari (2020). The intercept of the tie model is estimated (the paper fixes it at 2 to resolve a weak trade-off with the variance of the positions; the prior of the positions here is that of latentnet, whose scale grows with the number of actors).
@@ -193,6 +197,13 @@ variance; that variance has a scaled inverse chi-squared prior with scale 1 and 
 The prior on the positions pulls toward a common spread, so the intercept and the spread of the positions are only weakly identified in small or sparse networks;
 posterior means of the intercept can then differ from the values used to simulate a network, exactly as in latentnet. A sender, a receiver and a sociality effect
 together with the intercept are not separately identified by the likelihood; the proper priors of the random effects identify them.
+
+{pstd}
+{opt priormean()} and {opt priorvar()} set the normal prior of single coefficients, as the arguments {cmd:beta.mean} and {cmd:beta.var} of latentnet's {cmd:ergmm.prior()}.
+Each is a list of pairs of a coefficient name (as in {cmd:e(b)}, for example {cmd:_cons} or {cmd:edgecov_x}; a name ending in {cmd:*} matches every coefficient that starts so)
+and a number; the coefficients not listed keep the default. A variance given in {opt priorvar()} is, as in latentnet, divided by the mean square of the covariate over the dyads
+(the intercept is not changed) unless {opt noadjustvar} is given; the default variance 9 of {opt betavar()} is adjusted in the same way. The means and variances in use are returned in
+{cmd:e(prior_beta)}. The options belong to the posterior fit and cannot be combined with {opt mle}.
 
 {pstd}
 The step sizes of the random-walk proposals are tuned in {opt pilot()} runs of {opt plen()} sweeps toward an acceptance rate of 0.234 and are then held fixed
@@ -371,7 +382,7 @@ The optimisation starts from the draw whose tie probabilities are closest to the
 the random effects (one thousandth of the posterior precision) that keeps the optimiser from running away along directions in which the likelihood is flat; latentnet has no such
 penalty. The effects of the MKL fit are centred and their means moved into the intercept {cmd:e(mkl_b)}; {cmd:e(mkl_effects)} holds them. {cmd:e(Zmean)} is the mean of the draws, each aligned
 to the MKL positions by Procrustes analysis (rotation and reflection, no scaling); it is shrunken toward the centre. {cmd:e(D)} is the matrix of posterior mean distances between the actors (for
-{opt bilinear}: the posterior mean of minus the inner products), which does not depend on the rotation, and {cmd:e(P)} the matrix of posterior mean tie probabilities.
+{opt bilinear}: the posterior mean of minus the inner products; for {opt euclidean2}: the posterior mean squared distances), which does not depend on the rotation, and {cmd:e(P)} the matrix of posterior mean tie probabilities.
 These matrices are stored when the number of actors fits into a Stata matrix.
 
 {synoptset 28 tabbed}{...}
@@ -400,7 +411,8 @@ These matrices are stored when the number of actors fits into a Stata matrix.
 {synopt :{cmd:e(influence)}, {cmd:e(outcome)}, {cmd:e(lagvar)}, {cmd:e(ocovariates)}, {cmd:e(weight)}}influence model: "yes"; the outcome and lagged outcome variables; the names of the outcome coefficients; the weight function{p_end}
 {synopt :{cmd:e(neighbors)}, {cmd:e(obvar)}, {cmd:e(osigma_a)}, {cmd:e(osigma_b)}, {cmd:e(prob_positive)}, {cmd:e(ll_outcome)}}number of nearest actors, priors, posterior probability of a positive influence effect, posterior mean log likelihood of the outcomes{p_end}
 {synopt :{cmd:e(W)}, {cmd:e(pred)}}posterior mean weight matrix; outcome, predicted outcome, exposure and influence part by actor{p_end}
-{synopt :{cmd:e(effects)}, {cmd:e(latent)}}the random effects in the model; {cmd:euclidean} or {cmd:bilinear}{p_end}
+{synopt :{cmd:e(effects)}, {cmd:e(latent)}}the random effects in the model; {cmd:euclidean}, {cmd:bilinear} or {cmd:euclidean2}{p_end}
+{synopt :{cmd:e(prior_beta)}}2 x K matrix: prior mean and prior variance of each coefficient{p_end}
 {synopt :{cmd:e(family)}, {cmd:e(trials)}, {cmd:e(dispvar)}, {cmd:e(dispdf)}}the family; the number of trials if one number was given; the prior of the dispersion (normal family){p_end}
 {p2colreset}{...}
 

@@ -26,8 +26,8 @@
 	and the length of the blob in the argument string and gets its result in variable 2.
 
 	Blob (doubles): [0] protocol [1] n [2] directed [3] ncov (covariates other than the intercept) [4] d [5] flags (1 sender, 2 receiver,
-	4 sociality) [6] latent type, (HDR = 16 entries), then scale, df, s2 start (3), the prior variances of the K = ncov + 1 coefficients,
-	the start of the K coefficients, the start positions (n x d, by rows), then for each of sender, receiver, sociality: prior scale, df and
+	4 sociality) [6] latent type (0 distance, 1 inner product, 2 squared distance), (HDR = 20 entries), then scale, df, s2 start (3), the prior variances of the K = ncov + 1
+	coefficients, the prior means of the K coefficients, the start of the K coefficients, the start positions (n x d, by rows), then for each of sender, receiver, sociality: prior scale, df and
 	start variance (9 numbers), then the start values of the three effects (3 n numbers), the tie matrix y (n x n, by rows; 0, 1 or -1 =
 	missing; undirected: the upper triangle is used), the covariate matrices (ncov blocks of n x n, by rows).
 	Argument string: "<code> <L> ..."
@@ -59,7 +59,7 @@
 #include <unistd.h>
 #endif
 
-#define LSM_PROTOCOL 8
+#define LSM_PROTOCOL 9
 #define HDR 20
 
 /* Threads (pthreads; _beginthreadex on Windows). Only the independent work items (chains, Kullback-Leibler blocks, MKL starts) use them. */
@@ -115,7 +115,7 @@ typedef struct {
 	Pool *mpool; /* their persistent team (one MKL start only), or NULL */
 	double rz, re[3]; /* weak ridge of the MKL fit: precisions of the positions and of the effects */
 	double es[3], edf[3], ev0[3];
-	double *pvar, *beta, *Z, *x, *e0; /* x: nc blocks of n*n; e0: 3 blocks of n */
+	double *pvar, *pmean, *beta, *Z, *x, *e0; /* x: nc blocks of n*n; e0: 3 blocks of n; pmean: prior means of the K coefficients */
 	signed char *y;
 	/* latent space influence model (outcome part): on, G nearest neighbours (0: all), weight (0 inverse distance, 1 exp(-distance)), number p of
 	   regressors, prior variance of the coefficients, inverse-gamma prior of the error variance, starts; outcome, lagged outcome, p columns of regressors */
@@ -124,7 +124,7 @@ typedef struct {
 	double *io_ob0, *io_y, *io_yl, *io_x;
 } Model;
 
-static void model_free(Model *g) { free(g->yv); free(g->tr); free(g->lcst); free(g->pvar); free(g->beta); free(g->Z); free(g->x); free(g->e0); free(g->y); free(g->io_ob0); free(g->io_y); free(g->io_yl); free(g->io_x); }
+static void model_free(Model *g) { free(g->yv); free(g->tr); free(g->lcst); free(g->pvar); free(g->pmean); free(g->beta); free(g->Z); free(g->x); free(g->e0); free(g->y); free(g->io_ob0); free(g->io_y); free(g->io_yl); free(g->io_x); }
 
 /* ---- random numbers: xoshiro256**, seeded by splitmix64 ---- */
 typedef struct { uint64_t s[4]; int have; double spare; } Rng;
@@ -187,10 +187,11 @@ static inline double klf(const Model *g, size_t ij, double eta, double ey) {
 	}
 }
 
-/* the latent term t(z_i, z_j): distance (type 0) or minus the inner product (type 1) */
+/* the latent term t(z_i, z_j): distance (type 0), minus the inner product (type 1) or the squared distance (type 2) */
 static inline double latt(int lt, int d, const double *a, const double *b) {
 	double s = 0.0; int k;
 	if (lt == 0) { for (k = 0; k < d; k++) { double t = a[k] - b[k]; s += t * t; } return sqrt(s); }
+	if (lt == 2) { for (k = 0; k < d; k++) { double t = a[k] - b[k]; s += t * t; } return s; }
 	for (k = 0; k < d; k++) s += a[k] * b[k];
 	return -s;
 }
@@ -599,7 +600,9 @@ static void mkl_blk(void *ctx, int b) {
 		if (g->act[0]) { grad[t + i] += ge; t += n; }
 		if (g->act[1]) { grad[t + j] += ge; t += n; }
 		if (g->act[2]) { grad[t + i] += ge; grad[t + j] += ge; }
-		if (g->lt == 0) {
+		if (g->lt == 2) {
+			for (k = 0; k < d; k++) { double u = 2.0 * ge * (Z[i * d + k] - Z[j * d + k]); grad[i * d + k] -= u; grad[j * d + k] += u; }
+		} else if (g->lt == 0) {
 			dd = lt > 1e-12 ? lt : 1e-12;
 			for (k = 0; k < d; k++) { double u = ge * (Z[i * d + k] - Z[j * d + k]) / dd; grad[i * d + k] -= u; grad[j * d + k] += u; }
 		} else {
@@ -715,17 +718,18 @@ static int model_read(Model *g, long L) {
 	g->fam = (int)h[12]; g->dscale = h[13]; g->ddf = h[14]; g->disp0 = h[15]; g->dispm = h[15];
 	g->io_on = (int)h[16]; g->io_G = (int)h[17]; g->io_wt = (int)h[18]; g->io_p = (int)h[19];
 	for (t = 0; t < 3; t++) g->act[t] = (g->flags >> t) & 1;
-	if (n < 3 || g->d < 1 || g->nc < 0 || (g->lt != 0 && g->lt != 1) || g->G < 0 || g->G > 12 || (g->G > 0 && (g->cscale <= 0 || g->cdf <= 0 || g->cmv <= 0 || g->calpha <= 0))) return 198;
+	if (n < 3 || g->d < 1 || g->nc < 0 || (g->lt != 0 && g->lt != 1 && g->lt != 2) || g->G < 0 || g->G > 12 || (g->G > 0 && (g->cscale <= 0 || g->cdf <= 0 || g->cmv <= 0 || g->calpha <= 0))) return 198;
 	if (g->io_on && (g->io_p < 1 || g->io_p > 39 || g->io_G < 0 || (g->io_wt != 0 && g->io_wt != 1) || g->lt != 0)) return 198;
 	if (g->fam < 0 || g->fam > 3 || (g->fam == 3 && (g->dscale <= 0 || g->ddf <= 0 || g->disp0 <= 0))) return 198;
 	pos = HDR;
-	g->pvar = malloc(sizeof(double) * g->K); g->beta = malloc(sizeof(double) * g->K); g->Z = malloc(sizeof(double) * n * g->d);
+	g->pvar = malloc(sizeof(double) * g->K); g->pmean = malloc(sizeof(double) * g->K); g->beta = malloc(sizeof(double) * g->K); g->Z = malloc(sizeof(double) * n * g->d);
 	g->e0 = malloc(sizeof(double) * 3 * n);
 	g->y = malloc((size_t)n * n); g->x = malloc(sizeof(double) * ((size_t)n * n * (g->nc > 0 ? g->nc : 1)));
-	if (!g->pvar || !g->beta || !g->Z || !g->y || !g->x || !g->e0) return 909;
+	if (!g->pvar || !g->pmean || !g->beta || !g->Z || !g->y || !g->x || !g->e0) return 909;
 	{ ST_double v;
 	SF_vdata(1, (ST_int)(++pos), &v); g->scale = v; SF_vdata(1, (ST_int)(++pos), &v); g->df = v; SF_vdata(1, (ST_int)(++pos), &v); g->s2 = v;
 	for (k = 0; k < g->K; k++) { SF_vdata(1, (ST_int)(++pos), &v); g->pvar[k] = v; }
+	for (k = 0; k < g->K; k++) { SF_vdata(1, (ST_int)(++pos), &v); g->pmean[k] = v; }
 	for (k = 0; k < g->K; k++) { SF_vdata(1, (ST_int)(++pos), &v); g->beta[k] = v; }
 	for (m = 0; m < (long)n * g->d; m++) { SF_vdata(1, (ST_int)(++pos), &v); g->Z[m] = v; }
 	for (t = 0; t < 3; t++) {
@@ -924,7 +928,7 @@ static void chain_run(void *ctx, int idx) {
 			for (k = 0; k < K; k++) {
 				double delta = db[k] * rnorm(&rg), dll, dpr, lu;
 				dll = beta_dll(&s, k, delta, newL);
-				dpr = -((s.beta[k] + delta) * (s.beta[k] + delta) - s.beta[k] * s.beta[k]) / (2.0 * g.pvar[k]);
+				dpr = -((s.beta[k] + delta - g.pmean[k]) * (s.beta[k] + delta - g.pmean[k]) - (s.beta[k] - g.pmean[k]) * (s.beta[k] - g.pmean[k])) / (2.0 * g.pvar[k]);
 				lu = log(runif(&rg));
 				if (lu < dll + dpr) { beta_commit(&s, k, delta, newL); accBn[k]++; }
 			}

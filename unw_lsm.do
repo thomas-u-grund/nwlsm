@@ -44,6 +44,7 @@ capture mata: mata drop lsm_optfor()
 capture mata: mata drop lsm_sym()
 capture mata: mata drop lsm_hamming()
 capture mata: mata drop lsm_cleanname()
+capture mata: mata drop lsm_priorspec()
 capture mata: mata drop lsm_numstr()
 capture mata: mata drop lsm_match_str()
 capture mata: mata drop lsm_bip_full()
@@ -131,7 +132,7 @@ real scalar LsmNativeAvailable()
 	return(fileexists(p))
 }
 
-real scalar LSM_PROTOCOL_NEEDED() return(8)
+real scalar LSM_PROTOCOL_NEEDED() return(9)
 
 class LsmNat {
 	real scalar isopen, L
@@ -193,10 +194,10 @@ void LsmNat::append(real colvector v)
 }
 
 // y: n x n (0/1, missing = .), X: (nc*n) x n, the covariate matrices stacked, d: dimension, prior: (scale, df, s2 start),
-// pvar, b0: 1 x K, Z0: n x d, flags: (sender, receiver, sociality, bilinear), eprior: 3 x 3 (scale, df, start variance of the effects),
+// pvar, pm (the prior means of the coefficients, default 0), b0: 1 x K, Z0: n x d, flags: (sender, receiver, sociality, bilinear), eprior: 3 x 3 (scale, df, start variance of the effects),
 // E0: n x 3 start values of the effects
 void LsmNat::setup(real matrix y, real scalar directed, real matrix X, real scalar d, real rowvector prior,
-		real rowvector pvar, real rowvector b0, real matrix Z0, real rowvector flags, real matrix eprior, real matrix E0, real rowvector cl, | real rowvector fm, real matrix tr, real matrix io, real rowvector isv)
+		real rowvector pvar, real rowvector b0, real matrix Z0, real rowvector flags, real matrix eprior, real matrix E0, real rowvector cl, | real rowvector fm, real matrix tr, real matrix io, real rowvector isv, real rowvector pm)
 {
 	real scalar n, nc, k, ion, p
 	real colvector blob, yb
@@ -204,6 +205,7 @@ void LsmNat::setup(real matrix y, real scalar directed, real matrix X, real scal
 	n = rows(y)
 	nc = rows(X) / n
 	if (args() < 13) fm = (0, 0, 0, 0)
+	if (args() < 17) pm = J(1, nc + 1, 0)
 	if (args() < 14) tr = J(0, 0, .)
 	if (args() < 16) {
 		io = J(0, 0, .)
@@ -217,7 +219,7 @@ void LsmNat::setup(real matrix y, real scalar directed, real matrix X, real scal
 		yb = vec(editmissing(y, 0)') \ vec((y :< .)')
 		if (fm[1] == 2) yb = yb \ vec(tr')
 	}
-	blob = (LSM_PROTOCOL_NEEDED() \ n \ directed \ nc \ d \ (flags[1] + 2 * flags[2] + 4 * flags[3]) \ flags[4] \ cl[1] \ cl[2] \ cl[3] \ cl[4] \ cl[5] \ fm[1] \ fm[2] \ fm[3] \ fm[4] \ ion \ (ion ? isv[1] : 0) \ (ion ? isv[2] : 0) \ p) \ prior' \ pvar' \ b0' \ vec(Z0') \ vec(eprior') \ vec(E0) \ yb
+	blob = (LSM_PROTOCOL_NEEDED() \ n \ directed \ nc \ d \ (flags[1] + 2 * flags[2] + 4 * flags[3]) \ flags[4] \ cl[1] \ cl[2] \ cl[3] \ cl[4] \ cl[5] \ fm[1] \ fm[2] \ fm[3] \ fm[4] \ ion \ (ion ? isv[1] : 0) \ (ion ? isv[2] : 0) \ p) \ prior' \ pvar' \ pm' \ b0' \ vec(Z0') \ vec(eprior') \ vec(E0) \ yb
 	if (nc > 0) {
 		for (k = 1; k <= nc; k++) blob = blob \ vec(editmissing(X[((k - 1) * n + 1)..(k * n), .], 0)')
 	}
@@ -284,7 +286,8 @@ void lsm_start(real matrix y, real scalar dir, real matrix X, real scalar d, rea
 {
 	real scalar n, nc, k, it, m, i, j
 	real matrix Dm, M, XX, S
-	real colvector off, yy, bb, p, w, g, keep, r, c, sd
+	real colvector off, yy, bb, p, w, g, keep, r, sd
+	real scalar c
 
 	n = rows(y)
 	nc = rows(X) / n
@@ -313,9 +316,15 @@ void lsm_start(real matrix y, real scalar dir, real matrix X, real scalar d, rea
 	for (k = 1; k <= nc; k++) XX = XX, vec(X[((k - 1) * n + 1)..(k * n), .])[r]
 	Dm = J(n, n, 0)
 	for (k = 1; k <= d; k++) Dm = Dm + (Z0[., k] * J(1, n, 1) - J(n, 1, 1) * Z0[., k]') :^ 2
-	if (bil) {
+	if (bil == 1) {
 		Dm = Z0 * Z0'
 		off = vec(Dm)[r]
+	}
+	else if (bil == 2) {
+		// squared distances: rescale the classical scaling positions so that the squared distances are about the size of the distances they came from
+		c = sqrt(sum(sqrt(Dm)) / max((sum(Dm), 1e-12)))
+		Z0 = Z0 * c
+		off = -vec(Dm * c^2)[r]
 	}
 	else off = -vec(sqrt(Dm))[r]
 	bb = J(nc + 1, 1, 0)
@@ -374,9 +383,15 @@ void lsm_vstart(real matrix y, real scalar dir, real matrix X, real scalar d, re
 	for (k = 1; k <= nc; k++) XX = XX, vec(X[((k - 1) * n + 1)..(k * n), .])[r]
 	Dm = J(n, n, 0)
 	for (k = 1; k <= d; k++) Dm = Dm + (Z0[., k] * J(1, n, 1) - J(n, 1, 1) * Z0[., k]') :^ 2
-	if (bil) {
+	if (bil == 1) {
 		Dm = Z0 * Z0'
 		off = vec(Dm)[r]
+	}
+	else if (bil == 2) {
+		// squared distances: rescale the classical scaling positions so that the squared distances are about the size of the distances they came from
+		c = sqrt(sum(sqrt(Dm)) / max((sum(Dm), 1e-12)))
+		Z0 = Z0 * c
+		off = -vec(Dm * c^2)[r]
 	}
 	else off = -vec(sqrt(Dm))[r]
 	bb = J(nc + 1, 1, 0)
@@ -655,6 +670,48 @@ string rowvector lsm_optfor(string scalar spec, string scalar var)
 		if (c == 0) continue
 		nm = strtrim(substr(p, 1, c - 1))
 		if (nm == var) return(tokens(substr(p, c + 1, .)))
+	}
+	return(res)
+}
+
+// priormean() / priorvar(): "name value name value ..." with the names of the coefficients (a trailing * matches every name that starts so); a row vector with the
+// value of each coefficient, missing for the coefficients not listed. kind is the option name, for the message.
+real rowvector lsm_priorspec(string scalar spec, string scalar names, string scalar kind)
+{
+	string rowvector tk, nm
+	real rowvector res
+	real scalar k, j, v, hit, L
+
+	nm = tokens(names)
+	res = J(1, cols(nm), .)
+	tk = tokens(spec)
+	if (cols(tk) == 0) return(res)
+	if (mod(cols(tk), 2) | cols(tk) == 0) {
+		errprintf("%s(): give pairs of a coefficient name and a number, for example %s(_cons 1)\n", kind, kind)
+		exit(198)
+	}
+	for (k = 1; k <= cols(tk); k = k + 2) {
+		v = strtoreal(tk[k + 1])
+		if (v >= .) {
+			errprintf("%s(): %s is not a number\n", kind, tk[k + 1])
+			exit(198)
+		}
+		if (kind == "priorvar" & v <= 0) {
+			errprintf("priorvar(): the variances must be positive\n")
+			exit(198)
+		}
+		hit = 0
+		L = strlen(tk[k])
+		for (j = 1; j <= cols(nm); j++) {
+			if (tk[k] == nm[j] | (substr(tk[k], L, 1) == "*" & substr(nm[j], 1, L - 1) == substr(tk[k], 1, L - 1))) {
+				res[j] = v
+				hit = 1
+			}
+		}
+		if (!hit) {
+			errprintf("%s(): the model has no coefficient %s (coefficients: %s)\n", kind, tk[k], names)
+			exit(198)
+		}
 	}
 	return(res)
 }
@@ -1083,10 +1140,10 @@ void LsmFit(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 	real scalar interval, real scalar seed, real scalar pilot, real scalar plen, real scalar random,
 	real rowvector opt, string rowvector nm, | real matrix tr, real matrix io)
 {
-	external __nwlsm_pr
+	external __nwlsm_pr, __nwlsm_pm, __nwlsm_pv
 	class LsmNat scalar N
 	real scalar fam, disp0, n, nc, K, S, Sc, C, G, ng, k, it, rows_, off, nd, matok, na, t, i, g2, bi, hasio, q, s20
-	real rowvector prior, pvar, b0, flags, mb, act, cl, isv, pr
+	real rowvector prior, pvar, b0, flags, mb, act, cl, isv, pr, pm
 	real matrix Ob, Wm, PR, Bj
 	real colvector Os2, Ol, bols, ores
 	real matrix Z0, DispD, beta, Zs, Dbar, Zm, Za, Zr, T, EP, Pm, VT, Es, Ev, Eall, EPrior, E0, Em, S2, RH, Mu, Lam, Kd, PI, Q, S2r, Lr, Kr, MUa, R, Zi
@@ -1107,6 +1164,14 @@ void LsmFit(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 	act = opt[1..3]
 	na = sum(act)
 	pvar = lsm_priorvar(X, n, dir, (rows(__nwlsm_pr) == 0 ? 9 : __nwlsm_pr[1]))
+	// per-coefficient prior (priormean(), priorvar(), noadjustvar): __nwlsm_pm: means (missing: 0); __nwlsm_pv: base variances (missing: the default) and, last, 1 to scale them by the mean square of the covariate
+	pm = J(1, K, 0)
+	if (cols(__nwlsm_pm) == K) pm = editmissing(__nwlsm_pm, 0)
+	if (cols(__nwlsm_pv) == K + 1) {
+		for (k = 1; k <= K; k++) {
+			if (__nwlsm_pv[k] < .) pvar[k] = (__nwlsm_pv[K + 1] ? pvar[k] * __nwlsm_pv[k] / (rows(__nwlsm_pr) == 0 ? 9 : __nwlsm_pr[1]) : __nwlsm_pv[k])
+		}
+	}
 	prior = (0.125 * n^(2 / d), sqrt(n), 0.125 * n^(2 / d))
 	cl = J(1, 5, 0)
 	if (G > 0) cl = (G, 0.125 * (n / G)^(2 / d), sqrt(n / G), 2 * 0.125 * n^(2 / d), sqrt(n / G))
@@ -1153,7 +1218,7 @@ void LsmFit(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 		isv = (opt[18], opt[19], opt[20], opt[21], opt[22], s20, bols', 0)
 	}
 	N.open()
-	N.setup(y, dir, X, d, prior, pvar, b0, Z0, flags, EPrior, E0, cl, (fam, (fam == 3 ? opt[16] : 0), (fam == 3 ? opt[17] : 0), (fam == 3 ? disp0 : 0)), tr, io, isv)
+	N.setup(y, dir, X, d, prior, pvar, b0, Z0, flags, EPrior, E0, cl, (fam, (fam == 3 ? opt[16] : 0), (fam == 3 ? opt[17] : 0), (fam == 3 ? disp0 : 0)), tr, io, isv, pm)
 	rows_ = 2 * K + 8 + S * K + S + S + S * ng + 3 * S + S * nd + na * S * n + (G > 0 ? S * G * d + S * G + S * n : 0) + 2 * n * n + nd + K + na * n + 3 + (hasio ? S * q + 2 * S + n * n + 3 * n : 0)
 	res = N.call(sprintf("10 %f %f %f %f %f %f %f %f %f %f %f %f %f %f", N.L, seed, burnin, interval, Sc, pilot, plen, 0.6, 0.6, 0.234, 0.6, opt[11], C, opt[13]), rows_)
 	N.close()
@@ -1236,7 +1301,7 @@ void LsmFit(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 		Em[., 3] = Em[., 3] :- mean(Em[., 3])
 	}
 	mb[1] = mb[1] + shift
-	Zm = lsm_ztrans(Zm, flags[4])
+	Zm = lsm_ztrans(Zm, flags[4] == 1)
 	// label correction of the clusters
 	if (G > 0) {
 		lsm_relabel(Kd, G, bi, PI, Q)
@@ -1288,7 +1353,7 @@ void LsmFit(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 	MUa = J(G, d, 0)
 	for (it = 1; it <= S; it++) {
 		Zi = colshape(Zs[it, .], d)
-		if (!flags[4]) {
+		if (flags[4] != 1) {
 			if (G > 0) {
 				Mu[it, .] = vec((colshape(Mu[it, .], d) :- mean(Zi))')'
 			}
@@ -1350,6 +1415,7 @@ void LsmFit(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 	st_local("__priorcmv", strofreal(cl[4], "%18.10g"))
 	st_local("__priorpk", strofreal(cl[5], "%18.10g"))
 	st_matrix(nm[4] + "_pv", pvar)
+	if (cols(nm) >= 22) st_matrix(nm[22], (pm \ pvar))
 	st_matrix(nm[4] + "_b0", b0)
 	external __nwlsm_beta, __nwlsm_llk, __nwlsm_s2, __nwlsm_Z, __nwlsm_D, __nwlsm_ZA, __nwlsm_ev, __nwlsm_E, __nwlsm_P, __nwlsm_MZ, __nwlsm_C, __nwlsm_K, __nwlsm_lam, __nwlsm_disp, __nwlsm_fam
 	__nwlsm_disp = DispD
@@ -2184,7 +2250,7 @@ real rowvector LsmBicG(real matrix y, real scalar dir, real matrix X, real matri
 	off = J(n, n, 0)
 	for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
 		if (i == j) continue
-		off[i, j] = (bil ? sum(Z[i, .] :* Z[j, .]) : -sqrt(sum((Z[i, .] - Z[j, .]) :^ 2)))
+		off[i, j] = (bil == 1 ? sum(Z[i, .] :* Z[j, .]) : (bil == 2 ? -sum((Z[i, .] - Z[j, .]) :^ 2) : -sqrt(sum((Z[i, .] - Z[j, .]) :^ 2))))
 		if (act[1]) off[i, j] = off[i, j] + E[i, 1]
 		if (act[2]) off[i, j] = off[i, j] + E[j, 2]
 		if (act[3]) off[i, j] = off[i, j] + E[i, 3] + E[j, 3]
@@ -2273,7 +2339,7 @@ real rowvector LsmWaic(real scalar nsim)
 			z = __nwlsm_Z[idx[s], ((i - 1) * d + 1)..(i * d)]
 			zj = __nwlsm_Z[idx[s], ((j - 1) * d + 1)..(j * d)]
 			eta = bt[1] + (nc > 0 ? sum(bt[2..(nc + 1)] :* X[i :+ n * (0..(nc - 1)), j]') : 0)
-			eta = eta + (bil ? sum(z :* zj) : -sqrt(sum((z - zj) :^ 2)))
+			eta = eta + (bil == 1 ? sum(z :* zj) : (bil == 2 ? -sum((z - zj) :^ 2) : -sqrt(sum((z - zj) :^ 2))))
 			if (act[1]) eta = eta + __nwlsm_E[idx[s], i]
 			if (act[2]) eta = eta + __nwlsm_E[idx[s], n + j]
 			if (act[3]) eta = eta + __nwlsm_E[idx[s], 2 * n + i] + __nwlsm_E[idx[s], 2 * n + j]
@@ -2341,9 +2407,13 @@ void lsm_mle_eval(real scalar todo, real rowvector th, real matrix y0, real scal
 	Z = colshape(th[(K + 1)..(K + n * d)], d)
 	Eta = J(n, n, b[1])
 	for (k = 1; k <= nc; k++) Eta = Eta + b[k + 1] * X[((k - 1) * n + 1)..(k * n), .]
-	if (bil) {
+	if (bil == 1) {
 		Dm = J(n, n, 1)
 		Eta = Eta + Z * Z'
+	}
+	else if (bil == 2) {
+		Dm = rowsum(Z :^ 2) * J(1, n, 1) + J(n, 1, 1) * rowsum(Z :^ 2)' - 2 * Z * Z'
+		Eta = Eta - Dm
 	}
 	else {
 		Dm = sqrt(rowsum(Z :^ 2) * J(1, n, 1) + J(n, 1, 1) * rowsum(Z :^ 2)' - 2 * Z * Z')
@@ -2383,7 +2453,8 @@ void lsm_mle_eval(real scalar todo, real rowvector th, real matrix y0, real scal
 		g[1] = sum(R)
 		for (k = 1; k <= nc; k++) g[k + 1] = sum(R :* X[((k - 1) * n + 1)..(k * n), .])
 		S = R + R'
-		if (bil) G = S * Z
+		if (bil == 1) G = S * Z
+		else if (bil == 2) G = -2 * (rowsum(S) * J(1, d, 1) :* Z - S * Z)
 		else {
 			W = S :/ (Dm + I(n))
 			W = W - diag(diagonal(W))
@@ -2437,7 +2508,8 @@ void LsmMle(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 	Z = Z :- mean(Z)
 	Eta = J(n, n, thf[1])
 	for (k = 1; k <= nc; k++) Eta = Eta + thf[k + 1] * X[((k - 1) * n + 1)..(k * n), .]
-	if (bil) Eta = Eta + Z * Z'
+	if (bil == 1) Eta = Eta + Z * Z'
+	else if (bil == 2) Eta = Eta - (rowsum(Z :^ 2) * J(1, n, 1) + J(n, 1, 1) * rowsum(Z :^ 2)' - 2 * Z * Z')
 	else Eta = Eta - sqrt(rowsum(Z :^ 2) * J(1, n, 1) + J(n, 1, 1) * rowsum(Z :^ 2)' - 2 * Z * Z' + 1e-300 * (J(n, n, 1)))
 	M = (y :< .) :* (J(n, n, 1) - I(n))
 	if (!dir) M = M :* (uppertriangle(J(n, n, 1), 0) - I(n))

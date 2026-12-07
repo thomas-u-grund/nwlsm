@@ -23,7 +23,7 @@ program nwlsm, eclass
 	syntax anything(name=netname) [, Dim(integer 2) EDGEcov(string) ABSdiff(string) NODECov(string) NODEOcov(string) NODEIcov(string) NODEMatch(string) NSample(integer 4000) BURNin(integer 10000) ///
 		INTerval(integer 10) SEED(string) PILOT(integer 4) PLEN(integer 500) RANDOMstart SAVEDraws(string) ///
 		SENDER RECEIVER SOCiality SENDERVar(real 1) SENDERDf(real 3) RECEIVERVar(real 1) RECEIVERDf(real 3) SOCIALITYVar(real 1) SOCIALITYDf(real 3) BILinear MKLStarts(integer -1) CHAins(integer 1) THReads(integer 0) CLUsters(integer 0) FAMily(string) TRIals(string) DISPVar(real 1) DISPDf(real 3) ///
-		INFluence(string) NEIghbors(integer 0) WEIght(string) OBVar(real 100) OSIGma(numlist min=2 max=2 >0) BETAVar(real 9) ZVar(real -1) ZDf(real -1) NODEFACTOR(string) NODEIFACTOR(string) NODEOFACTOR(string) NODEMATCHDIFF(string) NODEMIX(string) ABSDIFFCAT(string) ABSPOW(real 1) DIFF(string) DIFFDIR(string) DIFFSIGN(string) SMALLDIFF(string) SMALLCUTOFF(real -1) ATTRCOV(string) DYADCOV(string) HAMMING(string) LEVELS(string) KEEP(string) ZVARMUL(real -1) ZDFMUL(real -1) CLMEANVAR(real -1) CLMEANVARMUL(real -1) CLPK(real -1) CLPKMUL(real -1) MLE]
+		INFluence(string) NEIghbors(integer 0) WEIght(string) OBVar(real 100) OSIGma(numlist min=2 max=2 >0) BETAVar(real 9) ZVar(real -1) ZDf(real -1) NODEFACTOR(string) NODEIFACTOR(string) NODEOFACTOR(string) NODEMATCHDIFF(string) NODEMIX(string) ABSDIFFCAT(string) ABSPOW(real 1) DIFF(string) DIFFDIR(string) DIFFSIGN(string) SMALLDIFF(string) SMALLCUTOFF(real -1) ATTRCOV(string) DYADCOV(string) HAMMING(string) LEVELS(string) KEEP(string) EUCLIDEAN2 PRIORMEAN(string) PRIORVAR(string) NOADJUSTVAR ZVARMUL(real -1) ZDFMUL(real -1) CLMEANVAR(real -1) CLMEANVARMUL(real -1) CLPK(real -1) CLPKMUL(real -1) MLE]
 	if `dim' < 1 | `dim' > 10 {
 		di as error "dim() must be an integer between 1 and 10"
 		error 198
@@ -108,9 +108,19 @@ program nwlsm, eclass
 			error 198
 		}
 	}
+	local __lt = cond("`bilinear'" != "", 1, cond("`euclidean2'" != "", 2, 0))
+	if "`bilinear'" != "" & "`euclidean2'" != "" {
+		di as error "bilinear and euclidean2 are two different latent terms; choose one"
+		error 198
+	}
+	local __ltname = cond(`__lt' == 1, "bilinear", cond(`__lt' == 2, "squared Euclidean distance", "Euclidean distance"))
 	local __io 0
 	if `"`influence'"' != "" {
 		local __io 1
+		if "`euclidean2'" != "" {
+			di as error "influence() needs distances between the latent positions: it cannot be combined with euclidean2"
+			error 198
+		}
 		if "`bilinear'" != "" {
 			di as error "influence() needs distances between the latent positions: it cannot be combined with bilinear"
 			error 198
@@ -230,7 +240,7 @@ program nwlsm, eclass
 		di as error "sociality cannot be combined with sender or receiver effects in an undirected network"
 		error 198
 	}
-	local __opt "`=("`sender'" != "")' `=("`receiver'" != "")' `=("`sociality'" != "")' `=("`bilinear'" != "")' `sendervar' `senderdf' `receivervar' `receiverdf' `socialityvar' `socialitydf' `mklstarts' `chains' `__thr' `clusters' `__fam' `dispvar' `dispdf'`=cond(`__io', " `neighbors' `__wt' `obvar' `__osa' `__osb'", "")'"
+	local __opt "`=("`sender'" != "")' `=("`receiver'" != "")' `=("`sociality'" != "")' `__lt' `sendervar' `senderdf' `receivervar' `receiverdf' `socialityvar' `socialitydf' `mklstarts' `chains' `__thr' `clusters' `__fam' `dispvar' `dispdf'`=cond(`__io', " `neighbors' `__wt' `obvar' `__osa' `__osb'", "")'"
 	capture mata: mata drop __nwlsm_y
 	capture mata: mata drop __nwlsm_X
 	capture mata: mata drop __nwlsm_tr
@@ -608,6 +618,11 @@ program nwlsm, eclass
 	if `"`seed'"' == "" local __seed = floor(runiform() * 2147483646) + 1
 	else local __seed = `seed'
 	if "`mle'" != "" {
+		if `"`priormean'`priorvar'"' != "" | "`noadjustvar'" != "" {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "priormean(), priorvar() and noadjustvar() belong to the posterior fit; mle has no priors"
+			error 198
+		}
 		if "`sender'`receiver'`sociality'" != "" | `clusters' > 0 | `__io' {
 			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
 			di as error "{p 0 0 2}mle fits the coefficients and the positions without priors; sender, receiver, sociality, clusters() and influence() need the posterior and are not available with it.{p_end}"
@@ -615,9 +630,9 @@ program nwlsm, eclass
 		}
 		tempname MB MV MP MZ
 		// quietly: the optimiser prints a message about its Hessian even for converged fits; an error is shown by running the call again
-		capture quietly mata: LsmMle(__nwlsm_y, `__dir', __nwlsm_X, `dim', `=("`randomstart'" != "")', `__seed', `__fam', __nwlsm_tr, `=("`bilinear'" != "")')
+		capture quietly mata: LsmMle(__nwlsm_y, `__dir', __nwlsm_X, `dim', `=("`randomstart'" != "")', `__seed', `__fam', __nwlsm_tr, `__lt')
 		local __rc = _rc
-		if `__rc' capture noisily mata: LsmMle(__nwlsm_y, `__dir', __nwlsm_X, `dim', `=("`randomstart'" != "")', `__seed', `__fam', __nwlsm_tr, `=("`bilinear'" != "")')
+		if `__rc' capture noisily mata: LsmMle(__nwlsm_y, `__dir', __nwlsm_X, `dim', `=("`randomstart'" != "")', `__seed', `__fam', __nwlsm_tr, `__lt')
 		mata: st_local("__ny", strofreal(sum((__nwlsm_y :< .) :* (J(`nodes', `nodes', 1) - I(`nodes')))))
 		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_pr
 		if `__rc' exit `__rc'
@@ -649,11 +664,11 @@ program nwlsm, eclass
 		ereturn local network "`netname'"
 		ereturn local directed = cond(`__dir', "directed", "undirected")
 		ereturn local family "`__famname'"
-		ereturn local latent = cond("`bilinear'" != "", "bilinear", "euclidean")
+		ereturn local latent = cond(`__lt' == 1, "bilinear", cond(`__lt' == 2, "euclidean2", "euclidean"))
 		ereturn local covariates "`__names'"
 		ereturn local estat_cmd "nwlsm_estat"
 		ereturn local effects ""
-		ereturn local title "Latent space model (maximum likelihood; `=cond("`bilinear'" != "", "bilinear", "Euclidean distance")'; `__famname' family)"
+		ereturn local title "Latent space model (maximum likelihood; `__ltname'; `__famname' family)"
 		ereturn scalar N_nodes = `nodes'
 		ereturn scalar dim = `dim'
 		ereturn scalar ll = `__ll'
@@ -672,7 +687,7 @@ program nwlsm, eclass
 		di as text "{p 0 0 2}No standard errors: the maximum likelihood estimates have no posterior. Coefficients are conditional on the positions and are not finite for a network with perfect separation.{p_end}"
 		exit
 	}
-	tempname B V T D Z ACC PP MB ZM ME VT ES ER EO RH QM CM LM CLS WM PRM
+	tempname B V T D Z ACC PP MB ZM ME VT ES ER EO RH QM CM LM CLS WM PRM PRB
 	if !`__io' mata: __nwlsm_in = J(0, 0, .)
 	if `betavar' <= 0 | (`zvar' != -1 & `zvar' <= 0) | (`zdf' != -1 & `zdf' <= 0) | (`zvarmul' != -1 & `zvarmul' <= 0) | (`zdfmul' != -1 & `zdfmul' <= 0) | ///
 		(`clmeanvar' != -1 & `clmeanvar' <= 0) | (`clmeanvarmul' != -1 & `clmeanvarmul' <= 0) | (`clpk' != -1 & `clpk' <= 0) | (`clpkmul' != -1 & `clpkmul' <= 0) {
@@ -685,14 +700,38 @@ program nwlsm, eclass
 		di as error "clmeanvar(), clmeanvarmul(), clpk() and clpkmul() belong to clusters()"
 		error 198
 	}
+	* per-coefficient prior (latentnet's ergmm.prior beta.mean and beta.var): the means and base variances of the listed coefficients
+	if "`noadjustvar'" != "" & `"`priorvar'"' == "" {
+		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_in
+		di as error "noadjustvar belongs to priorvar()"
+		error 198
+	}
+	capture noisily mata: __nwlsm_pm = lsm_priorspec(`"`priormean'"', "`__names'", "priormean")
+	if _rc {
+		local __rc = _rc
+		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_in
+		exit `__rc'
+	}
+	capture noisily mata: __nwlsm_pv = lsm_priorspec(`"`priorvar'"', "`__names'", "priorvar")
+	if _rc {
+		local __rc = _rc
+		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_in __nwlsm_pm
+		exit `__rc'
+	}
+	mata: __nwlsm_pv = (__nwlsm_pv, `=("`noadjustvar'" == "")')
+	mata: st_local("__pdef", strofreal(all(__nwlsm_pm :>= .) & all(__nwlsm_pv[1..(cols(__nwlsm_pv) - 1)] :>= .)))
+	if `__pdef' {
+		mata: __nwlsm_pm = J(1, 0, .)
+		mata: __nwlsm_pv = J(1, 0, .)
+	}
 	* the prior vector: betavar, zvar, zdf (-1: default), then the multipliers zvarmul, zdfmul, clmeanvarmul, clpkmul and the cluster values clmeanvar, clpk (-1: default)
 	local __prdef = (`betavar' == 9 & `zvar' == -1 & `zdf' == -1 & `zvarmul' == -1 & `zdfmul' == -1 & `clmeanvar' == -1 & `clmeanvarmul' == -1 & `clpk' == -1 & `clpkmul' == -1)
 	mata: __nwlsm_pr = (`=cond(`__prdef', "J(0, 3, .)", "`betavar', `zvar', `zdf', `zvarmul', `zdfmul', `clmeanvarmul', `clpkmul', `clmeanvar', `clpk'")')
 	capture noisily mata: LsmFit(__nwlsm_y, `__dir', __nwlsm_X, `dim', `nsample', `burnin', `interval', `__seed', `pilot', `plen', ///
-		`=("`randomstart'" != "")', strtoreal(tokens("`__opt'")), ("`B'", "`V'", "`T'", "`D'", "`Z'", "`ACC'", "`PP'", "`MB'", "`ZM'", "`ME'", "`VT'", "`ES'", "`ER'", "`EO'", "`RH'", "`QM'", "`CM'", "`LM'", "`CLS'", "`WM'", "`PRM'"), __nwlsm_tr, __nwlsm_in)
+		`=("`randomstart'" != "")', strtoreal(tokens("`__opt'")), ("`B'", "`V'", "`T'", "`D'", "`Z'", "`ACC'", "`PP'", "`MB'", "`ZM'", "`ME'", "`VT'", "`ES'", "`ER'", "`EO'", "`RH'", "`QM'", "`CM'", "`LM'", "`CLS'", "`WM'", "`PRM'", "`PRB'"), __nwlsm_tr, __nwlsm_in)
 	local __rc = _rc
 	mata: st_local("__ny", strofreal(sum((__nwlsm_y :< .) :& (__nwlsm_y :!= .)) - sum(diagonal(__nwlsm_y) :< .)))
-	capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_in __nwlsm_pr
+	capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_in __nwlsm_pr __nwlsm_pm __nwlsm_pv
 	if `__rc' exit `__rc'
 	if !`__dir' local __ny = `__ny' / 2
 	local __allnames `__names'
@@ -741,8 +780,8 @@ program nwlsm, eclass
 	ereturn local cmd "nwlsm"
 	ereturn local version "1.1.1"
 	ereturn local estat_cmd "nwlsm_estat"
-	ereturn local title "`=cond(`__io', "Latent space model for social influence", "Latent space model")' (`=cond("`bilinear'" != "", "bilinear", "Euclidean distance")'; `__famname' family), posterior by MCMC"
-	ereturn local latent = cond("`bilinear'" != "", "bilinear", "euclidean")
+	ereturn local title "`=cond(`__io', "Latent space model for social influence", "Latent space model")' (`__ltname'; `__famname' family), posterior by MCMC"
+	ereturn local latent = cond(`__lt' == 1, "bilinear", cond(`__lt' == 2, "euclidean2", "euclidean"))
 	ereturn local effects "`__effs'"
 	ereturn local family "`__famname'"
 	ereturn local network "`netname'"
@@ -840,6 +879,9 @@ program nwlsm, eclass
 	matrix colnames `MB' = `__names'
 	matrix rownames `MB' = mkl
 	ereturn matrix mkl_b = `MB'
+	matrix colnames `PRB' = `__names'
+	matrix rownames `PRB' = mean variance
+	ereturn matrix prior_beta = `PRB'
 	if `__matok' {
 		local __dn
 		forvalues __j = 1/`dim' {
