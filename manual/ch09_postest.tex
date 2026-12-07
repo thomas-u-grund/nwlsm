@@ -34,7 +34,8 @@ The positions are a picture, not a measurement: turning or flipping them changes
 \texttt{e(chains)}, \texttt{e(nsample\_chain)}, \texttt{e(threads)}, \texttt{e(clusters)} & Number of chains, draws per chain, threads requested (0: the default described in Section~\ref{sec:chains}), number of latent clusters. \\
 \texttt{e(degenerate)} & 1 if the network has no ties or every possible tie (for \opt{family(poisson)} and \opt{family(binomial)}: all observed values 0), else 0. \\
 \texttt{e(ll\_mean)}, \texttt{e(ll\_sd)} & Posterior mean and standard deviation of the log likelihood. \\
-\texttt{e(sigma2\_mean)}, \texttt{e(sigma2\_sd)}, \texttt{e(prior\_scale)}, \texttt{e(prior\_df)} & Posterior mean and standard deviation of the variance of the positions, and the scale and degrees of freedom of its prior. \\
+\texttt{e(sigma2\_mean)}, \texttt{e(sigma2\_sd)}, \texttt{e(prior\_scale)}, \texttt{e(prior\_df)} & Posterior mean and standard deviation of the variance of the positions, and the scale and degrees of freedom of its prior (with \opt{clusters()}: of the prior of the cluster variances). \\
+\texttt{e(prior\_clmeanvar)}, \texttt{e(prior\_clpk)} & With \opt{clusters()}: the variance of the prior of the cluster means and the Dirichlet parameter of the mixing proportions (Section~\ref{sec:clpriors}). \\
 \texttt{e(mkl\_start)}, \texttt{e(mkl\_iter)}, \texttt{e(mkl\_obj)} & The draw that started the MKL fit, its iterations, the maximised log likelihood of the posterior mean tie probabilities. \\
 \multicolumn{2}{@{}l}{\textbf{Matrices}} \\
 \texttt{e(b)}, \texttt{e(V)} & Posterior means and covariance of the coefficients. \\
@@ -42,13 +43,14 @@ The positions are a picture, not a measurement: turning or flipping them changes
 \texttt{e(rhat)} & Gelman--Rubin statistics (several chains). \\
 \texttt{e(tuning)} & Acceptance rates (sampling phase) and final step sizes. \\
 \texttt{e(Z)}, \texttt{e(Zmean)} & MKL positions; mean of the aligned draws. \\
-\texttt{e(D)}, \texttt{e(P)} & Posterior mean distances (for \opt{bilinear} minus the inner products); posterior mean tie probabilities or expected values. \\
+\texttt{e(D)}, \texttt{e(P)} & Posterior mean distances (for \opt{bilinear} minus the inner products, for \opt{euclidean2} the squared distances); posterior mean tie probabilities or expected values. \\
 \texttt{e(sender)}, \texttt{e(receiver)}, \texttt{e(sociality)} & Posterior mean and standard deviation of each effect, one row per actor. \\
 \texttt{e(mkl\_b)}, \texttt{e(mkl\_effects)} & Coefficients and effects of the MKL fit. \\
 \texttt{e(Q)}, \texttt{e(class)}, \texttt{e(cmeans)}, \texttt{e(lambda)} & Latent clusters: membership probabilities, classification, cluster centres, mixing proportions. \\
+\texttt{e(prior\_beta)} & Prior of the coefficients: a row with the prior means and a row with the prior variances in use, one column for each coefficient (Section~\ref{sec:priors}). \\
 \multicolumn{2}{@{}l}{\textbf{Macros}} \\
 \texttt{e(cmd)}, \texttt{e(version)} & \texttt{nwlsm} and the version. \\
-\texttt{e(effects)}, \texttt{e(latent)} & The random effects in the model; \texttt{euclidean} or \texttt{bilinear}. \\
+\texttt{e(effects)}, \texttt{e(latent)} & The random effects in the model; the latent term: \texttt{euclidean}, \texttt{bilinear} or \texttt{euclidean2}. \\
 \texttt{e(family)}, \texttt{e(trials)}, \texttt{e(dispvar)}, \texttt{e(dispdf)} & The family; the number of trials if one number was given; the prior of the dispersion. \\
 \bottomrule
 \end{longtable}

@@ -1,0 +1,23 @@
+. nwlsm lazega_fr, dim(2) nodefactor(office) nodematchdiff(gender) nsample(1000) burnin(2000) seed(1
+> 2)
+------------------------------------------------------------------------------
+Latent space model (Euclidean distance; bernoulli family), posterior by MCMC
+Network: lazega_fr (71 actors, directed)           Latent dimensions: 2
+Draws: 1000  burn-in: 2000  interval: 10           Seed: 12
+Posterior mean log likelihood: -1551.152 (sd  9.445)
+------------------------------------------------------------------------------
+                              Mean        Sd   MC s.e.  Lower 95% Upper 95%
+------------------------------------------------------------------------------
+_cons                      -0.0792    0.1327    0.0088    -0.3380    0.1971
+nodefactor_office_Har~d    -0.0801    0.1098    0.0064    -0.3049    0.1210
+nodefactor_office_Pro~e    -0.3043    0.2844    0.0174    -0.8894    0.2504
+nodematch_gender_man        0.2192    0.1333    0.0073    -0.0687    0.4696
+nodematch_gender_woman      0.3298    0.2313    0.0112    -0.1276    0.7958
+------------------------------------------------------------------------------
+Variance parameters (posterior):
+sigma2                      2.3925    0.3492    0.0116     1.7755    3.1326
+------------------------------------------------------------------------------
+Acceptance rate of the latent positions: 0.235
+Positions: minimum Kullback-Leibler estimate e(Z) (also estat positions); mean of the draws
+aligned to it e(Zmean); posterior mean distances e(D); posterior mean tie probabilities e(P).
+Positions are identified up to rotation, reflection and translation only.

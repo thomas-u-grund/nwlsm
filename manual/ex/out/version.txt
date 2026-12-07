@@ -1,5 +1,5 @@
 . nwlsm version
-nwlsm version 1.1.0, 06dec2026
+nwlsm version 1.2.0, 07dec2026
   status                  : latent space models (Euclidean and bilinear, valued, clusters,
 >  influence)
   license                 : GNU GPL-3

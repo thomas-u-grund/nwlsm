@@ -1,0 +1,46 @@
+. quietly nwlsm choice3, dim(2) clusters(3) nsample(200) burnin(500) seed(12)
+
+. display "defaults: scale " e(prior_scale) ", df " e(prior_df) ", var of means " e(prior_
+> clmeanvar) ", Dirichlet " e(prior_clpk)
+defaults: scale .75, df 2.4494897, var of means 4.5, Dirichlet 2.4494897
+
+. quietly nwlsm choice3, dim(2) clusters(3) zvar(0.5) nsample(200) burnin(500) seed(12)
+
+. display "zvar(0.5) only: scale " e(prior_scale) ", df " e(prior_df) ", var of means " e(
+> prior_clmeanvar) ", Dirichlet " e(prior_clpk)
+zvar(0.5) only: scale .5, df 2.4494897, var of means 3, Dirichlet 2.4494897
+
+. nwlsm choice3, dim(2) clusters(3) clmeanvar(4) clpk(6) zvar(0.5) zdf(10) seed(12)
+------------------------------------------------------------------------------
+Latent space model (Euclidean distance; bernoulli family), posterior by MCMC
+Network: choice3 (18 actors, directed)             Latent dimensions: 2
+Draws: 4000  burn-in: 10000  interval: 10          Seed: 12
+Latent clusters: 3
+Posterior mean log likelihood:   -98.433 (sd  4.258)
+------------------------------------------------------------------------------
+                              Mean        Sd   MC s.e.  Lower 95% Upper 95%
+------------------------------------------------------------------------------
+_cons                       1.1062    0.3264    0.0129     0.4725    1.7600
+------------------------------------------------------------------------------
+Variance parameters (posterior):
+sigma2_1                    0.5886    0.2945    0.0064     0.2466    1.3567
+sigma2_2                    0.5921    0.3282    0.0050     0.2353    1.4364
+sigma2_3                    0.5831    0.2789    0.0072     0.2450    1.2910
+------------------------------------------------------------------------------
+Acceptance rate of the latent positions: 0.249
+Latent clusters: estat clusters lists the posterior membership probabilities and the
+classification; cluster means e(cmeans), mixing proportions e(lambda).
+Positions: minimum Kullback-Leibler estimate e(Z) (also estat positions); mean of the
+draws aligned to it e(Zmean); posterior mean distances e(D); posterior mean tie
+probabilities e(P). Positions are identified up to rotation, reflection and translation
+only.
+
+. display "prior variance of the cluster means: " e(prior_clmeanvar)
+prior variance of the cluster means: 4
+
+. display "Dirichlet parameter: " e(prior_clpk)
+Dirichlet parameter: 6
+
+. display "scale and degrees of freedom of the variance of the clusters: " e(prior_scale)
+> " " e(prior_df)
+scale and degrees of freedom of the variance of the clusters: .5 10

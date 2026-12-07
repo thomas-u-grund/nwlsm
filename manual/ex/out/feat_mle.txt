@@ -1,5 +1,4 @@
 . nwlsm lazega_fr, dim(2) mle seed(12)
-Hessian is not negative semidefinite
 
 ------------------------------------------------------------------------------
 Latent space model (maximum likelihood; Euclidean distance; bernoulli family)

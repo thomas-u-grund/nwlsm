@@ -1,0 +1,9 @@
+. mata: M = J(6, 6, .)
+
+. nwset, mat(M) directed valued name(empty)
+
+. capture noisily nwame empty, family(nrm)
+the network has no observed ties (all dyads are missing)
+
+. display "return code: " _rc
+return code: 416

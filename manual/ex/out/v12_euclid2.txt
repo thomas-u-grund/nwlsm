@@ -1,0 +1,51 @@
+. nwlsm zachary_bin, dim(2) euclidean2 seed(12)
+------------------------------------------------------------------------------
+Latent space model (squared Euclidean distance; bernoulli family), posterior by MCMC
+Network: zachary_bin (34 actors, undirected)       Latent dimensions: 2
+Draws: 4000  burn-in: 10000  interval: 10          Seed: 12
+Posterior mean log likelihood:  -161.717 (sd  6.807)
+------------------------------------------------------------------------------
+                              Mean        Sd   MC s.e.  Lower 95% Upper 95%
+------------------------------------------------------------------------------
+_cons                       0.3302    0.2577    0.0097    -0.1680    0.8624
+------------------------------------------------------------------------------
+Variance parameters (posterior):
+sigma2                      1.4526    0.3137    0.0094     0.9444    2.1582
+------------------------------------------------------------------------------
+Acceptance rate of the latent positions: 0.227
+Positions: minimum Kullback-Leibler estimate e(Z) (also estat positions); mean of the draws
+aligned to it e(Zmean); posterior mean distances e(D); posterior mean tie probabilities e(P).
+Positions are identified up to rotation, reflection and translation only.
+
+. display "latent term: " e(latent)
+latent term: euclidean2
+
+. estat bic
+
+BIC of the latent position model (as latentnet's bic.ergmm)
+--------------------------------------------
+Component                                BIC
+--------------------------------------------
+Ties given positions (Y)             328.778
+Positions (Z)                        152.680
+--------------------------------------------
+Overall                              481.458
+--------------------------------------------
+Latent clusters: 0; coefficients: 1; effective number of observations (ties): 78
+Smaller is better. The BIC compares models fitted to the same network; it is not certain that it
+is appropriate for choosing the dimension, the random effects or between a clustered and an
+unclustered model.
+
+. nwlsm zachary_bin, dim(2) euclidean2 mle seed(12)
+
+------------------------------------------------------------------------------
+Latent space model (maximum likelihood; squared Euclidean distance; bernoulli family)
+Network: zachary_bin (34 actors, undirected)       Latent dimensions: 2
+Log likelihood:   -120.311   iterations: 110   converged: yes
+------------------------------------------------------------------------------
+
+     _cons
+y1  1.4363
+------------------------------------------------------------------------------
+No standard errors: the maximum likelihood estimates have no posterior. Coefficients are
+conditional on the positions and are not finite for a network with perfect separation.

@@ -1,0 +1,69 @@
+. nwlsm g8, dim(2) clusters(8) chains(2) nsample(2000) burnin(5000) seed(12)
+------------------------------------------------------------------------------
+Latent space model (Euclidean distance; bernoulli family), posterior by MCMC
+Network: g8 (96 actors, undirected)                Latent dimensions: 2
+Draws: 2000  burn-in: 5000  interval: 10           Seed: 12
+Chains: 2 (1000 draws each, pooled)                Latent clusters: 8
+Posterior mean log likelihood: -1511.261 (sd  8.641)
+------------------------------------------------------------------------------
+                              Mean        Sd   MC s.e.  Lower 95% Upper 95%
+------------------------------------------------------------------------------
+_cons                       3.2278    0.1274    0.0093     2.9829    3.4914
+------------------------------------------------------------------------------
+Variance parameters (posterior):
+sigma2_1                    0.5819    0.2779    0.0072     0.2611    1.2115
+sigma2_2                    0.6295    0.4100    0.0111     0.2831    1.3696
+sigma2_3                    0.8265    0.3928    0.0124     0.3646    1.7795
+sigma2_4                    0.7532    0.4447    0.0138     0.3110    1.8082
+sigma2_5                    0.6900    0.3026    0.0084     0.3151    1.5180
+sigma2_6                    0.7393    0.4643    0.0126     0.3048    1.7579
+sigma2_7                    0.6157    0.2709    0.0078     0.2694    1.3098
+sigma2_8                    0.5872    0.2919    0.0087     0.2515    1.3551
+------------------------------------------------------------------------------
+Acceptance rate of the latent positions: 0.236
+Gelman-Rubin statistic: largest value  1.000 (see estat mcmcdiag)
+Latent clusters: estat clusters lists the posterior membership probabilities and the
+classification; cluster means e(cmeans), mixing proportions e(lambda).
+Positions: minimum Kullback-Leibler estimate e(Z) (also estat positions); mean of the
+draws aligned to it e(Zmean); posterior mean distances e(D); posterior mean tie
+probabilities e(P). Positions are identified up to rotation, reflection and translation
+only.
+
+. estat clusters, generate(c8) nolist
+(note: the data had no node names, so the names of network g8 are given to the 96 rows
+in the order the rows have now: row i is taken to be node i. If that is not so, load
+your data again and add them by node name; see nwattributes.)
+Classification stored in c8_class, probabilities in c8_p1 to c8_p8.
+
+. set linesize 100
+
+. tabulate cluster c8_class
+
+           |                             c8_class
+   cluster |         1          2          3          4          5          6 |     Total
+-----------+------------------------------------------------------------------+----------
+         1 |         0          0         12          0          0          0 |        12
+         2 |         0          0          0          0          0         12 |        12
+         3 |         0          0          0          0          0          0 |        12
+         4 |        12          0          0          0          0          0 |        12
+         5 |         0         12          0          0          0          0 |        12
+         6 |         0          1          0         10          0          0 |        12
+         7 |         0          0          0          0          0          0 |        12
+         8 |         0          0          0          0         12          0 |        12
+-----------+------------------------------------------------------------------+----------
+     Total |        12         13         12         10         12         12 |        96
+
+
+           |       c8_class
+   cluster |         7          8 |     Total
+-----------+----------------------+----------
+         1 |         0          0 |        12
+         2 |         0          0 |        12
+         3 |         0         12 |        12
+         4 |         0          0 |        12
+         5 |         0          0 |        12
+         6 |         1          0 |        12
+         7 |        12          0 |        12
+         8 |         0          0 |        12
+-----------+----------------------+----------
+     Total |        13         12 |        96
