@@ -17,7 +17,7 @@
 {synoptset 22 tabbed}{...}
 {synopthdr}
 {synoptline}
-{synopt :{opt clu:sters(numlist)}}numbers of clusters to compare: 0 (no clusters) and 2 to 6; default {cmd:0 2 3 4}{p_end}
+{synopt :{opt clu:sters(numlist)}}numbers of clusters to compare: 0 (no clusters) and 2 to 12; default {cmd:0 2 3 4}{p_end}
 {synopt :{opt eff:obs(string)}}effective number of observations of the BIC: {cmd:ties} (default), {cmd:dyads} or {cmd:actors}{p_end}
 {synopt :{opt cv(#)}}k-fold cross-validation of held-out dyads with # folds (2 to 50), for every number of clusters; the AUC, mean log loss and Brier score of the held-out ties (for valued networks the RMSE, correlation and MAE){p_end}
 {synopt :{opt cvs:eed(#)}}seed of the random folds; default {cmd:1}; the folds are the same for every number of clusters{p_end}

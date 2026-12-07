@@ -14,7 +14,7 @@ program nwlsmselect, rclass
 	}
 	foreach g of local clusters {
 		if `g' == 1 {
-			di as error "clusters() may contain 0 (no clusters) and 2 to 6, not 1"
+			di as error "clusters() may contain 0 (no clusters) and 2 to 12, not 1"
 			exit 198
 		}
 	}

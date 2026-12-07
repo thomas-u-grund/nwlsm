@@ -33,6 +33,7 @@ capture mata: mata drop lsm_priorvar()
 capture mata: mata drop lsm_mcse()
 capture mata: mata drop lsm_rhat()
 capture mata: mata drop lsm_perms()
+capture mata: mata drop lsm_assign()
 capture mata: mata drop lsm_relabel()
 capture mata: mata drop lsm_procR()
 capture mata: mata drop lsm_procrustes()
@@ -526,6 +527,59 @@ real matrix lsm_perms(real scalar G)
 	return(P)
 }
 
+// Linear assignment (Hungarian algorithm, O(G^3)): the permutation p (a row vector) that maximises sum_a W[a, p[a]] for a square matrix W.
+real rowvector lsm_assign(real matrix W)
+{
+	real scalar n, i, j, i0, j0, j1, jj, delta, cur
+	real colvector u, v, p, way, minv, used, C0
+	real matrix C
+	real rowvector res
+
+	n = rows(W)
+	C = max(W) :- W
+	u = J(n + 1, 1, 0); v = J(n + 1, 1, 0); p = J(n + 1, 1, 0); way = J(n + 1, 1, 0)
+	for (i = 1; i <= n; i++) {
+		p[1] = i
+		j0 = 0
+		minv = J(n + 1, 1, .)
+		used = J(n + 1, 1, 0)
+		do {
+			used[j0 + 1] = 1
+			i0 = p[j0 + 1]
+			delta = .
+			j1 = 0
+			for (j = 1; j <= n; j++) {
+				if (used[j + 1]) continue
+				cur = C[i0, j] - u[i0 + 1] - v[j + 1]
+				if (cur < minv[j + 1]) {
+					minv[j + 1] = cur
+					way[j + 1] = j0
+				}
+				if (minv[j + 1] < delta) {
+					delta = minv[j + 1]
+					j1 = j
+				}
+			}
+			for (j = 0; j <= n; j++) {
+				if (used[j + 1]) {
+					u[p[j + 1] + 1] = u[p[j + 1] + 1] + delta
+					v[j + 1] = v[j + 1] - delta
+				}
+				else minv[j + 1] = minv[j + 1] - delta
+			}
+			j0 = j1
+		} while (p[j0 + 1] != 0)
+		do {
+			j1 = way[j0 + 1]
+			p[j0 + 1] = p[j1 + 1]
+			j0 = j1
+		} while (j0 != 0)
+	}
+	res = J(1, n, .)
+	for (j = 1; j <= n; j++) res[p[j + 1]] = j
+	return(res)
+}
+
 // Label correction of the cluster memberships (rows: draws, columns: actors, labels 1..G). The labels of each draw are permuted to agree as
 // well as possible with a reference membership matrix, first the one-hot memberships of draw `start`, then (3 rounds) the posterior
 // membership probabilities found so far. PI[it, g] = the corrected label of the label g in draw it; Q = n x G posterior membership probabilities.
@@ -538,7 +592,8 @@ void lsm_relabel(real matrix Kd, real scalar G, real scalar start, real matrix P
 
 	n = cols(Kd)
 	S = rows(Kd)
-	perms = lsm_perms(G)
+	// up to 6 clusters all G! permutations are scored (the results of earlier versions); for more the best permutation is found by the assignment algorithm
+	if (G <= 6) perms = lsm_perms(G)
 	Qref = ((Kd[start, .]' * J(1, G, 1)) :== (J(n, 1, 1) * (1..G))) :* 1
 	PI = J(S, G, .)
 	Q = Qref
@@ -546,11 +601,14 @@ void lsm_relabel(real matrix Kd, real scalar G, real scalar start, real matrix P
 		Qn = J(n, G, 0)
 		for (it = 1; it <= S; it++) {
 			M = ((Kd[it, .]' * J(1, G, 1)) :== (J(n, 1, 1) * (1..G)))' * Qref
-			vM = vec(M)
-			sc = J(rows(perms), 1, 0)
-			for (a = 1; a <= G; a++) sc = sc + vM[(perms[., a] :- 1) * G :+ a]
-			best = selectindex(sc :== max(sc))[1]
-			PI[it, .] = perms[best, .]
+			if (G > 6) PI[it, .] = lsm_assign(M)
+			else {
+				vM = vec(M)
+				sc = J(rows(perms), 1, 0)
+				for (a = 1; a <= G; a++) sc = sc + vM[(perms[., a] :- 1) * G :+ a]
+				best = selectindex(sc :== max(sc))[1]
+				PI[it, .] = perms[best, .]
+			}
 			kr = PI[it, Kd[it, .]]
 			Qn = Qn + ((kr' * J(1, G, 1)) :== (J(n, 1, 1) * (1..G)))
 		}

@@ -81,6 +81,6 @@ capture nwlsm big, chains(2) nsample(10)
 assert _rc == 198
 capture nwlsm big, clusters(1)
 assert _rc == 198
-capture nwlsm big, clusters(7)
+capture nwlsm big, clusters(13)
 assert _rc == 198
 display "PASS test_nwlsm_threads: identical results for every number of threads"

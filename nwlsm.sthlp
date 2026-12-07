@@ -67,7 +67,7 @@ A two-mode network is fitted as latentnet fits a bipartite network: the actors o
 {synopt :{opt soc:iality}}random sociality effect for every actor, added to both ends of a tie (undirected and directed networks){p_end}
 {synopt :{opt sendervar(#)}, {opt senderdf(#)}}scale (default 1) and degrees of freedom (default 3) of the prior of the sender variance; likewise {opt receivervar()}, {opt receiverdf()}, {opt socialityvar()}, {opt socialitydf()}{p_end}
 {synopt :{opt bil:inear}}bilinear (inner-product) latent term instead of the distance{p_end}
-{synopt :{opt clus:ters(#)}}number of latent clusters, 2 to 6 (latentnet's {cmd:G}); default none{p_end}
+{synopt :{opt clus:ters(#)}}number of latent clusters, 2 to 12 (latentnet's {cmd:G}); default none{p_end}
 {synopt :{opt inf:luence(varlist)}}latent space model for social influence: the outcome, the lagged outcome and any other regressors (variables with one observation per actor){p_end}
 {synopt :{opt nei:ghbors(#)}}influence model: number of nearest actors in the latent space whose lagged outcomes act on an actor; default {cmd:0}, all other actors{p_end}
 {synopt :{opt wei:ght(name)}}influence model: {cmd:invdist} (weights proportional to 1/distance; default) or {cmd:expdist} (proportional to exp(-distance)){p_end}

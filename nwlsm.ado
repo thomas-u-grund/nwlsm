@@ -93,8 +93,8 @@ program nwlsm, eclass
 		local __thr = min(c(processors_mach), cond(`chains' == 1, 4, 2 * `chains'))
 		if `__thr' < 1 local __thr 1
 	}
-	if `clusters' != 0 & (`clusters' < 2 | `clusters' > 6) {
-		di as error "clusters() must be an integer between 2 and 6"
+	if `clusters' != 0 & (`clusters' < 2 | `clusters' > 12) {
+		di as error "clusters() must be an integer between 2 and 12"
 		error 198
 	}
 	if ceil(`nsample' / `chains') < 10 {
