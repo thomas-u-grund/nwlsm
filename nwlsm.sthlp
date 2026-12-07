@@ -477,6 +477,18 @@ Thomas U. Grund, RWTH Aachen University{break}
 {browse "https://github.com/thomas-u-grund/nwlsm"}
 
 
+{* try-it-first: begin}{...}
+{title:Try it first}
+
+{pstd}
+A short exercise in the browser introduces the idea before the command
+(about five minutes, no Stata needed). The last step of the exercise runs the same network in Stata:{p_end}
+{p 8 10 2}{browse "https://nwcommands.org/play/lsm-map/":Draw the map}:
+Place everyone on a map so that friends sit close. Can a map get every pair right?
+Then read {browse "https://nwcommands.org/nwlsm/tutorial-1-first-lsm/":nwlsm Tutorial 1: A latent space for the karate club}.{p_end}
+
+{* try-it-first: end}{...}
+
 {title:Also see}
 
 {pstd}
