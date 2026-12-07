@@ -24,7 +24,7 @@ BEGIN
   TEXT tx_net 20 12 260 ., label("Network:")
   COMBOBOX cb_net 290 12 200 ., dropdown contents(netlist) nomem
   GROUPBOX gb_sel 10 40 580 120, label("Selection")
-  TEXT tx_clu 20 60 260 ., label("Numbers of clusters (0 = none, 2 to 6):")
+  TEXT tx_clu 20 60 260 ., label("Numbers of clusters (0 = none, 2 to 12):")
   EDIT ed_clu 290 60 200 ., default("0 2 3 4") nomem
   TEXT tx_eff 20 88 260 ., label("Effective number of observations:")
   COMBOBOX cb_eff 290 88 200 ., dropdownlist contents(l_eff) values(l_eff_v) nomem
@@ -102,7 +102,7 @@ BEGIN
 		stopbox stop "Enter at least two numbers of clusters (0 stands for no clusters), for example 0 2 3 4."
 	}
 	if !main.ed_clu.isnumlist() {
-		stopbox stop "Numbers of clusters: enter integers between 0 and 6."
+		stopbox stop "Numbers of clusters: enter 0 (no clusters) and integers from 2 to 12."
 	}
 	if main.ed_seed.isneq("") & !main.ed_seed.isnumlist() {
 		stopbox stop "Seed: enter an integer."

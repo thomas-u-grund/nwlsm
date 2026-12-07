@@ -12,7 +12,7 @@
 {title:Syntax}
 
 {p 8 16 2}
-{cmd:nwlsmselect} {it:netname} [{cmd:,} {opt clu:sters(numlist)} {opt eff:obs(string)} {opt ref:it} {opt nol:ist} {opt graph} {opt gname(name)} {opt gopts(string)} {it:nwlsm_options}]
+{cmd:nwlsmselect} {it:netname} [{cmd:,} {opt clu:sters(numlist)} {opt eff:obs(string)} {opt cv(#)} {opt cvs:eed(#)} {opt ref:it} {opt nol:ist} {opt graph} {opt gname(name)} {opt gopts(string)} {it:nwlsm_options}]
 
 {synoptset 22 tabbed}{...}
 {synopthdr}

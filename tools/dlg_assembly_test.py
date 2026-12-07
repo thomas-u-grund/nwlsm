@@ -16,6 +16,22 @@ STATA = "/Applications/Stata 17.0/StataBE.app/Contents/MacOS/StataBE"
 
 # dialog -> [(case id, setup statements, expected command)]; the expected text is compared after collapsing blanks
 CASES = {
+    "nwlsm": [
+        ("default", ['call main.cb_net.setvalue "w1"'], "nwlsm w1,"),
+        ("euclidean2", ['call main.cb_net.setvalue "w1"', "call main.cx_e2.seton"], "nwlsm w1, euclidean2"),
+        ("bilinear", ['call main.cb_net.setvalue "w1"', "call main.cx_bil.seton"], "nwlsm w1, bilinear"),
+        ("clusters 8 with cluster priors", ['call main.cb_net.setvalue "w1"', "call main.sp_clu.setvalue 8", 'call pri.ed_cm.setvalue "3"', 'call pri.ed_cp.setvalue "2"', 'call pri.ed_cmm.setvalue "2"', 'call pri.ed_cpm.setvalue "1"'],
+         "nwlsm w1, clmeanvar(3) clpk(2) clmeanvarmul(2) clpkmul(1) clusters(8)"),
+        ("prior options", ['call main.cb_net.setvalue "w1"', 'call pri.ed_bv.setvalue "4"', 'call pri.ed_pm.setvalue "x 1.5"', 'call pri.ed_pv.setvalue "x 0.5"', "call pri.cx_nav.seton", 'call pri.ed_zv.setvalue "2"', 'call pri.ed_zd.setvalue "5"', 'call pri.ed_zvm.setvalue "1"', 'call pri.ed_zdm.setvalue "2"'],
+         "nwlsm w1, betavar(4) priormean(x 1.5) priorvar(x 0.5) noadjustvar zvar(2) zdf(5) zvarmul(1) zdfmul(2)"),
+        ("mle", ['call main.cb_net.setvalue "w1"', "call pri.cx_mle.seton"], "nwlsm w1, mle"),
+        ("factor terms", ['call main.cb_net.setvalue "w1"', 'call terms.vl_nf.setvalue "g"', 'call terms.vl_nif.setvalue "g"', 'call terms.vl_nof.setvalue "g"', 'call terms.vl_nmd.setvalue "g"', 'call terms.vl_nmx.setvalue "g"', 'call terms.vl_adc.setvalue "a"', 'call terms.ed_lv.setvalue "g: 1 2"', 'call terms.ed_kp.setvalue "g: 1"'],
+         "nwlsm w1, nodefactor(g) nodeifactor(g) nodeofactor(g) nodematchdiff(g) nodemix(g) absdiffcat(a) levels(g: 1 2) keep(g: 1)"),
+        ("difference terms", ['call main.cb_net.setvalue "w1"', 'call main.vl_abs.setvalue "a"', 'call terms.ed_ap.setvalue "2"', 'call terms.vl_dif.setvalue "a"', 'call terms.cb_dd.setvalue "h-t"', 'call terms.cb_dsg.setvalue "abs"', 'call terms.vl_sdf.setvalue "a"', 'call terms.ed_sc.setvalue "1"'],
+         "nwlsm w1, absdiff(a) abspow(2) diff(a) diffdir(h-t) diffsign(abs) smalldiff(a) smallcutoff(1)"),
+        ("matrix terms", ['call main.cb_net.setvalue "w1"', 'call terms.ed_ac.setvalue "g M"', 'call terms.ed_dc.setvalue "M"', 'call terms.ed_hm.setvalue "w2"'],
+         "nwlsm w1, attrcov(g M) dyadcov(M) hamming(w2)"),
+    ],
     "nwlsmplot": [
         ("default", [], "nwlsmplot,"),
         ("name", ['call main.ed_name.setvalue "g1"'], "nwlsmplot, name(g1)"),

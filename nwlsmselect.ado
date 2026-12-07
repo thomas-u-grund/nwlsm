@@ -4,7 +4,7 @@
 capture program drop nwlsmselect
 program nwlsmselect, rclass
 	version 14
-	syntax anything(name=netname) [, CLUsters(numlist integer >=0 <=6) EFFobs(string) CV(integer 0) CVSeed(integer 1) REFit NOList GRAPH GNAME(string) GOPts(string asis) *]
+	syntax anything(name=netname) [, CLUsters(numlist integer >=0 <=12) EFFobs(string) CV(integer 0) CVSeed(integer 1) REFit NOList GRAPH GNAME(string) GOPts(string asis) *]
 	_nwlsm_libcheck
 	if "`clusters'" == "" local clusters "0 2 3 4"
 	local clusters : list uniq clusters

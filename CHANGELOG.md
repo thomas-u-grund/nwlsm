@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Dialog `nwlsm.dlg`: check box `euclidean2` (switches off and disables `bilinear`, and the other way round; the command line is refused with `influence()`), clusters spinner 0 to 12 (1 is refused), a tab "ergm terms" (`nodefactor()`, `nodeifactor()`, `nodeofactor()`, `nodematchdiff()`, `nodemix()`, `absdiffcat()`, `abspow()`, `diff()` with `diffdir()` and `diffsign()`, `smalldiff()` with `smallcutoff()`, `attrcov()`, `dyadcov()`, `hamming()`, `levels()`, `keep()`) and a tab "Priors and fit" (`betavar()`, `priormean()`, `priorvar()`, `noadjustvar`, `zvar()`, `zdf()`, `zvarmul()`, `zdfmul()`, `clmeanvar()`, `clpk()`, `clmeanvarmul()`, `clpkmul()`, `mle`). The dialog `nwlsmselect.dlg` offers 2 to 12 clusters. `tools/dlg_assembly_test.py` has nine cases for the new controls.
+
+### Fixed
+
+- `nwlsmselect`: `clusters()` accepted only numbers up to 6 (the `numlist` limit of the syntax line was not raised with `nwlsm`); it now accepts 0 and 2 to 12 as documented.
+- Help of `nwlsmselect`: the syntax line names `cv()` and `cvseed()`.
+
 ## [1.2.0] - 2026-12-07
 
 Minor release: closes gaps to latentnet (cluster hyperparameters, more than six clusters, the squared Euclidean distance term, per-coefficient priors) and adds the covariate terms of ergm. **Plugin protocol 9**: the Linux and Windows plugins must be rebuilt by CI (`build-plugins.yml`) and the plugin files of the release committed from the CI artifacts before tagging; the Mata library `lib/lnwlsm.mlib` is rebuilt with Stata 17 and requires plugin protocol 9 (the committed macOS plugin is still the protocol 8 build until CI replaces it: a protocol 8 plugin is refused with the message to reinstall). The core requirement stays 3.26.0 and the nwcommands Mata library is not touched, so no lockstep rebuild of the other model packages is needed.

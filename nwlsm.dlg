@@ -19,16 +19,17 @@ BEGIN
 	program fam_apply
 END
 
-DIALOG main, title("nwlsm - Latent space model")
+DIALOG main, title("nwlsm - Latent space model") tabtitle("Model")
 BEGIN
   TEXT tx_net 20 12 260 ., label("Network:")
   COMBOBOX cb_net 290 12 200 ., dropdown contents(netlist) nomem
   GROUPBOX gb_mod 10 40 580 148, label("Model")
   TEXT tx_dim 20 60 260 ., label("Latent dimensions:")
   SPINNER sp_dim 290 60 70 ., default(2) min(1) max(10) nomem
-  CHECKBOX cx_bil 380 60 200 ., label("bilinear (inner product)")
-  TEXT tx_clu 20 86 260 ., label("Latent clusters (0 = none, else 2 to 6):")
-  SPINNER sp_clu 290 86 70 ., default(0) min(0) max(6) nomem
+  CHECKBOX cx_bil 380 60 200 ., label("bilinear (inner product)") onclickon(script bil_on) onclickoff(script bil_off)
+  TEXT tx_clu 20 86 260 ., label("Latent clusters (0 = none, else 2 to 12):")
+  SPINNER sp_clu 290 86 70 ., default(0) min(0) max(12) nomem
+  CHECKBOX cx_e2 380 86 200 ., label("squared Euclidean distance") onclickon(script e2_on) onclickoff(script e2_off)
   CHECKBOX cx_send 20 112 170 ., label("sender effect (directed)")
   CHECKBOX cx_recv 200 112 180 ., label("receiver effect (directed)")
   CHECKBOX cx_soc 390 112 190 ., label("sociality effect")
@@ -100,6 +101,126 @@ BEGIN
   GROUPBOX gb_oth 10 886 580 54, label("Other models of the package")
   BUTTON bt_ame 20 906 280 ., label("Additive and multiplicative effects (nwame)...") onpush(script opename)
   BUTTON bt_hier 310 906 270 ., label("Influence in several networks (nwlsmhier)...") onpush(script openhier)
+END
+
+DIALOG terms, tabtitle("ergm terms")
+BEGIN
+  GROUPBOX gb_fac 10 10 580 190, label("Factors of node variables (numeric or string; one column for each level)")
+  TEXT tx_nf 20 30 260 ., label("nodefactor (both ends):")
+  VARLIST vl_nf 290 30 290 ., nomem
+  TEXT tx_nif 20 56 260 ., label("nodeifactor (receiver, directed):")
+  VARLIST vl_nif 290 56 290 ., nomem
+  TEXT tx_nof 20 82 260 ., label("nodeofactor (sender, directed):")
+  VARLIST vl_nof 290 82 290 ., nomem
+  TEXT tx_nmd 20 108 260 ., label("nodematchdiff (match within a level):")
+  VARLIST vl_nmd 290 108 290 ., nomem
+  TEXT tx_nmx 20 134 260 ., label("nodemix (combinations of levels):")
+  VARLIST vl_nmx 290 134 290 ., nomem
+  TEXT tx_adc 20 160 260 ., label("absdiffcat (categories of |x_i - x_j|):")
+  VARLIST vl_adc 290 160 290 ., nomem
+  GROUPBOX gb_dif 10 208 580 168, label("Differences of numeric node variables")
+  TEXT tx_dif 20 228 260 ., label("diff (x_i - x_j):")
+  VARLIST vl_dif 290 228 290 ., nomem
+  TEXT tx_dd 20 254 260 ., label("diff direction (dir):")
+  COMBOBOX cb_dd 290 254 120 ., dropdownlist contents(l_dd) values(l_dd_v) nomem
+  TEXT tx_dsg 20 280 260 ., label("diff sign action (sign.action):")
+  COMBOBOX cb_dsg 290 280 120 ., dropdownlist contents(l_dsg) values(l_dsg_v) nomem
+  TEXT tx_sdf 20 306 260 ., label("smalldiff (|x_i - x_j| <= cutoff):")
+  VARLIST vl_sdf 290 306 290 ., nomem
+  TEXT tx_sc 20 332 260 ., label("smalldiff cutoff (required with smalldiff):")
+  EDIT ed_sc 290 332 70 ., nomem
+  TEXT tx_ap 380 332 100 ., label("absdiff power:")
+  EDIT ed_ap 485 332 70 ., nomem
+  GROUPBOX gb_mat 10 384 580 118, label("Matrices and reference network")
+  TEXT tx_ac 20 404 260 ., label("attrcov (variable matrix ...):")
+  EDIT ed_ac 290 404 290 ., nomem
+  TEXT tx_dc 20 430 260 ., label("dyadcov (matrix; undirected networks):")
+  EDIT ed_dc 290 430 290 ., nomem
+  TEXT tx_hm 20 456 260 ., label("hamming (reference network):")
+  EDIT ed_hm 290 456 290 ., nomem
+  GROUPBOX gb_lv 10 510 580 92, label("Levels of the factor terms and of nodematch (blank = all levels)")
+  TEXT tx_lv 20 530 260 ., label("levels (var: l1 l2 | var2: ...):")
+  EDIT ed_lv 290 530 290 ., nomem
+  TEXT tx_kp 20 556 260 ., label("keep (positions: var: 1 2 | var2: ...):")
+  EDIT ed_kp 290 556 290 ., nomem
+  TEXT tx_lvn 20 580 560 ., label("The absdiff power belongs to the variables of absdiff on the Model tab.")
+END
+
+DIALOG pri, tabtitle("Priors and fit")
+BEGIN
+  GROUPBOX gb_co 10 10 580 124, label("Priors of the coefficients (blank = default)")
+  TEXT tx_bv 20 30 260 ., label("Prior variance of the intercept (default 9):")
+  EDIT ed_bv 290 30 70 ., nomem
+  TEXT tx_pm 20 56 260 ., label("Prior means (e.g. _cons 0 absdiff_x 1; default 0):")
+  EDIT ed_pm 290 56 290 ., nomem
+  TEXT tx_pv 20 82 260 ., label("Prior variances (e.g. absdiff_x 0.5):")
+  EDIT ed_pv 290 82 290 ., nomem
+  CHECKBOX cx_nav 20 108 560 ., label("do not divide the given prior variances by the mean square of the covariate (noadjustvar)")
+  GROUPBOX gb_zp 10 142 580 84, label("Prior of the variance of the positions (scale, degrees of freedom; blank = default)")
+  TEXT tx_zv 20 162 120 ., label("zvar, zdf:")
+  EDIT ed_zv 150 162 70 ., nomem
+  EDIT ed_zd 230 162 70 ., nomem
+  TEXT tx_zm 320 162 120 ., label("zvarmul, zdfmul:")
+  EDIT ed_zvm 445 162 60 ., nomem
+  EDIT ed_zdm 510 162 60 ., nomem
+  TEXT tx_zn 20 190 560 ., label("The multipliers are ignored when zvar or zdf is given.")
+  GROUPBOX gb_cp 10 234 580 84, label("Priors of the clusters (only with clusters 2 to 12; blank = default)")
+  TEXT tx_cm 20 254 120 ., label("clmeanvar, clpk:")
+  EDIT ed_cm 150 254 70 ., nomem
+  EDIT ed_cp 230 254 70 ., nomem
+  TEXT tx_cmm 320 254 120 ., label("clmeanvarmul, clpkmul:")
+  EDIT ed_cmm 445 254 60 ., nomem
+  EDIT ed_cpm 510 254 60 ., nomem
+  GROUPBOX gb_ml 10 326 580 54, label("Fit without priors")
+  CHECKBOX cx_mle 20 348 560 ., label("maximum likelihood fit, no posterior sample (mle; not with random effects, clusters or influence)")
+END
+
+LIST l_dd
+BEGIN
+	t-h (tail minus head, default)
+	h-t (head minus tail)
+END
+
+LIST l_dd_v
+BEGIN
+	t-h
+	h-t
+END
+
+LIST l_dsg
+BEGIN
+	identity (default)
+	abs
+	posonly
+	negonly
+END
+
+LIST l_dsg_v
+BEGIN
+	identity
+	abs
+	posonly
+	negonly
+END
+
+SCRIPT bil_on
+BEGIN
+	main.cx_e2.disable
+END
+
+SCRIPT bil_off
+BEGIN
+	main.cx_e2.enable
+END
+
+SCRIPT e2_on
+BEGIN
+	main.cx_bil.disable
+END
+
+SCRIPT e2_off
+BEGIN
+	main.cx_bil.enable
 END
 
 LIST l_fam
@@ -236,6 +357,78 @@ BEGIN
 			stopbox stop "Error variance prior b: enter a positive number."
 		}
 	}
+	if main.vl_inf.isneq("") & main.cx_bil {
+		stopbox stop "Social influence needs distances between the positions: not with bilinear."
+	}
+	if main.vl_inf.isneq("") & main.cx_e2 {
+		stopbox stop "Social influence needs distances between the positions: not with the squared Euclidean distance."
+	}
+	if main.sp_clu.iseq(1) {
+		stopbox stop "Latent clusters: 0 (none) or 2 to 12."
+	}
+	if terms.ed_ap.isneq("") & !terms.ed_ap.isnumlist() {
+		stopbox stop "Absolute difference power: enter a positive number."
+	}
+	if terms.ed_ap.isneq("") & main.vl_abs.iseq("") {
+		stopbox stop "The power belongs to the variables of absolute difference on the Model tab."
+	}
+	if terms.ed_sc.isneq("") & !terms.ed_sc.isnumlist() {
+		stopbox stop "smalldiff cutoff: enter a non-negative number."
+	}
+	if terms.vl_sdf.isneq("") & terms.ed_sc.iseq("") {
+		stopbox stop "smalldiff needs a cutoff."
+	}
+	if terms.vl_sdf.iseq("") & terms.ed_sc.isneq("") {
+		stopbox stop "The smalldiff cutoff belongs to smalldiff variables."
+	}
+	if terms.vl_dif.iseq("") & terms.cb_dd.iseq("h-t") {
+		stopbox stop "Diff direction h-t belongs to diff variables."
+	}
+	if terms.vl_dif.iseq("") & terms.cb_dsg.isneq("identity") & terms.cb_dsg.isneq("") {
+		stopbox stop "The diff sign action belongs to diff variables."
+	}
+	if pri.ed_bv.isneq("") & !pri.ed_bv.isnumlist() {
+		stopbox stop "Prior variance of the intercept: enter a positive number."
+	}
+	if pri.cx_nav & pri.ed_pv.iseq("") {
+		stopbox stop "noadjustvar belongs to the prior variances."
+	}
+	if pri.ed_zv.isneq("") & !pri.ed_zv.isnumlist() {
+		stopbox stop "zvar: enter a positive number."
+	}
+	if pri.ed_zd.isneq("") & !pri.ed_zd.isnumlist() {
+		stopbox stop "zdf: enter a positive number."
+	}
+	if pri.ed_zvm.isneq("") & !pri.ed_zvm.isnumlist() {
+		stopbox stop "zvarmul: enter a positive number."
+	}
+	if pri.ed_zdm.isneq("") & !pri.ed_zdm.isnumlist() {
+		stopbox stop "zdfmul: enter a positive number."
+	}
+	if pri.ed_cm.isneq("") & !pri.ed_cm.isnumlist() {
+		stopbox stop "clmeanvar: enter a positive number."
+	}
+	if pri.ed_cp.isneq("") & !pri.ed_cp.isnumlist() {
+		stopbox stop "clpk: enter a positive number."
+	}
+	if pri.ed_cmm.isneq("") & !pri.ed_cmm.isnumlist() {
+		stopbox stop "clmeanvarmul: enter a positive number."
+	}
+	if pri.ed_cpm.isneq("") & !pri.ed_cpm.isnumlist() {
+		stopbox stop "clpkmul: enter a positive number."
+	}
+	if main.sp_clu.iseq(0) & pri.ed_cm.isneq("") {
+		stopbox stop "The cluster priors belong to latent clusters (2 to 12)."
+	}
+	if main.sp_clu.iseq(0) & pri.ed_cp.isneq("") {
+		stopbox stop "The cluster priors belong to latent clusters (2 to 12)."
+	}
+	if main.sp_clu.iseq(0) & pri.ed_cmm.isneq("") {
+		stopbox stop "The cluster priors belong to latent clusters (2 to 12)."
+	}
+	if main.sp_clu.iseq(0) & pri.ed_cpm.isneq("") {
+		stopbox stop "The cluster priors belong to latent clusters (2 to 12)."
+	}
 	put "nwlsm " main.cb_net
 	put ","
 	if main.vl_inf.isneq("") {
@@ -288,6 +481,96 @@ BEGIN
 	}
 	if main.cx_bil {
 		put " bilinear"
+	}
+	if main.cx_e2 {
+		put " euclidean2"
+	}
+	if terms.vl_nf.isneq("") {
+		put " nodefactor(" terms.vl_nf ")"
+	}
+	if terms.vl_nif.isneq("") {
+		put " nodeifactor(" terms.vl_nif ")"
+	}
+	if terms.vl_nof.isneq("") {
+		put " nodeofactor(" terms.vl_nof ")"
+	}
+	if terms.vl_nmd.isneq("") {
+		put " nodematchdiff(" terms.vl_nmd ")"
+	}
+	if terms.vl_nmx.isneq("") {
+		put " nodemix(" terms.vl_nmx ")"
+	}
+	if terms.vl_adc.isneq("") {
+		put " absdiffcat(" terms.vl_adc ")"
+	}
+	if terms.ed_ap.isneq("") {
+		put " abspow(" terms.ed_ap ")"
+	}
+	if terms.vl_dif.isneq("") {
+		put " diff(" terms.vl_dif ")"
+		if terms.cb_dd.iseq("h-t") {
+			put " diffdir(h-t)"
+		}
+		if terms.cb_dsg.isneq("identity") & terms.cb_dsg.isneq("") {
+			put " diffsign(" terms.cb_dsg ")"
+		}
+	}
+	if terms.vl_sdf.isneq("") {
+		put " smalldiff(" terms.vl_sdf ") smallcutoff(" terms.ed_sc ")"
+	}
+	if terms.ed_ac.isneq("") {
+		put " attrcov(" terms.ed_ac ")"
+	}
+	if terms.ed_dc.isneq("") {
+		put " dyadcov(" terms.ed_dc ")"
+	}
+	if terms.ed_hm.isneq("") {
+		put " hamming(" terms.ed_hm ")"
+	}
+	if terms.ed_lv.isneq("") {
+		put " levels(" terms.ed_lv ")"
+	}
+	if terms.ed_kp.isneq("") {
+		put " keep(" terms.ed_kp ")"
+	}
+	if pri.ed_bv.isneq("") {
+		put " betavar(" pri.ed_bv ")"
+	}
+	if pri.ed_pm.isneq("") {
+		put " priormean(" pri.ed_pm ")"
+	}
+	if pri.ed_pv.isneq("") {
+		put " priorvar(" pri.ed_pv ")"
+	}
+	if pri.cx_nav {
+		put " noadjustvar"
+	}
+	if pri.ed_zv.isneq("") {
+		put " zvar(" pri.ed_zv ")"
+	}
+	if pri.ed_zd.isneq("") {
+		put " zdf(" pri.ed_zd ")"
+	}
+	if pri.ed_zvm.isneq("") {
+		put " zvarmul(" pri.ed_zvm ")"
+	}
+	if pri.ed_zdm.isneq("") {
+		put " zdfmul(" pri.ed_zdm ")"
+	}
+	if pri.ed_cm.isneq("") {
+		put " clmeanvar(" pri.ed_cm ")"
+	}
+	if pri.ed_cp.isneq("") {
+		put " clpk(" pri.ed_cp ")"
+	}
+	if pri.ed_cmm.isneq("") {
+		put " clmeanvarmul(" pri.ed_cmm ")"
+	}
+	if pri.ed_cpm.isneq("") {
+		put " clpkmul(" pri.ed_cpm ")"
+	}
+	if pri.cx_mle {
+		put " mle"
 	}
 	if !main.sp_clu.isdefault() {
 		put " clusters(" main.sp_clu ")"
