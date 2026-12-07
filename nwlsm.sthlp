@@ -49,6 +49,19 @@ A two-mode network is fitted as latentnet fits a bipartite network: the actors o
 {synopt :{opt nodeocov(varlist)}}numeric node variables of the sender, x_i (directed networks){p_end}
 {synopt :{opt nodeicov(varlist)}}numeric node variables of the receiver, x_j (directed networks){p_end}
 {synopt :{opt nodem:atch(varlist)}}node variables (numeric or string) entered as 1 when x_i = x_j and 0 otherwise{p_end}
+{synopt :{opt nodefactor(varlist)}}node variables (numeric or string) as factors: one column for each level except the first, 1(x_i = l) + 1(x_j = l) (ergm's {cmd:nodefactor}; latentnet's {cmd:socialitycov} with {cmd:force.factor = TRUE}){p_end}
+{synopt :{opt nodeofactor(varlist)}}the same for the sender, 1(x_i = l) (directed networks; ergm's {cmd:nodeofactor}, latentnet's {cmd:sendercov} for a factor){p_end}
+{synopt :{opt nodeifactor(varlist)}}the same for the receiver, 1(x_j = l) (directed networks; ergm's {cmd:nodeifactor}, latentnet's {cmd:receivercov} for a factor){p_end}
+{synopt :{opt nodematchdiff(varlist)}}one column for each level, 1 when x_i = x_j = l (ergm's {cmd:nodematch(, diff = TRUE)}){p_end}
+{synopt :{opt nodemix(varlist)}}one column for each combination of the levels of the tail and the head (undirected: of the unordered pair), without the first, as ergm's {cmd:nodemix}{p_end}
+{synopt :{opt absdiffcat(varlist)}}numeric variables: one column for each distinct absolute difference |x_i - x_j| greater than 0 (ergm's {cmd:absdiffcat}){p_end}
+{synopt :{opt abspow(#)}}power of {opt absdiff()}: |x_i - x_j|^# (ergm's {cmd:absdiff(, pow = #)}); default 1{p_end}
+{synopt :{opt diff(varlist)}}numeric variables entered as x_i - x_j (ergm's {cmd:diff}); {opt diffdir(t-h|h-t)} and {opt diffsign(identity|abs|posonly|negonly)} as ergm's {cmd:dir} and {cmd:sign.action}{p_end}
+{synopt :{opt smalldiff(varlist)}}numeric variables entered as 1 when |x_i - x_j| <= {opt smallcutoff(#)} (ergm's {cmd:smalldiff}){p_end}
+{synopt :{opt attrcov(var matrix ...)}}pairs of a node variable and a Stata matrix with one row and column for each of its levels: the entry of the levels of x_i and x_j (ergm's {cmd:attrcov}){p_end}
+{synopt :{opt dyadcov(matrix)}}undirected networks: a matrix entered by its upper triangle (ergm's {cmd:dyadcov}); {opt edgecov()} takes any matrix{p_end}
+{synopt :{opt hamming(network)}}a reference network: +1 for a dyad without a tie in it, -1 for a dyad with a tie (ergm's {cmd:hamming}){p_end}
+{synopt :{opt levels(spec)}, {opt keep(spec)}}levels of the factor terms, {it:var}{cmd::} {it:l1 l2 ...} (several variables separated by {cmd:|}): {opt levels()} the values of the levels, {opt keep()} their positions among the sorted levels (ergm's {cmd:levels} given as numbers); for {opt nodefactor()}, {opt nodeifactor()}, {opt nodeofactor()}, {opt nodematchdiff()}, {opt nodemix()} and {opt absdiffcat()} they replace the default levels, for {opt nodematch()} they restrict it to ties between actors of the same listed level{p_end}
 {synopt :{opt sender}}random sender effect for every actor (directed networks){p_end}
 {synopt :{opt receiver}}random receiver effect for every actor (directed networks){p_end}
 {synopt :{opt soc:iality}}random sociality effect for every actor, added to both ends of a tie (undirected and directed networks){p_end}
@@ -96,6 +109,20 @@ Node variables enter the log odds through five options, each a block of one coef
 x_i = x_j. Coefficients are named {it:term}_{it:variable}, for example {cmd:nodematch_gender}. Missing values are an error. A node covariate that is also modelled by {opt sender}, {opt receiver} or {opt sociality}
 is only weakly identified.
 
+
+{title:Covariate terms of ergm}
+
+{pstd}
+Every dyad-independent covariate term of ergm that latentnet's {cmd:ergmm()} accepts is a fixed matrix for the sampler; the options {opt nodefactor()}, {opt nodeifactor()}, {opt nodeofactor()}, {opt nodematchdiff()},
+{opt nodemix()}, {opt absdiffcat()}, {opt abspow()}, {opt diff()}, {opt smalldiff()}, {opt attrcov()}, {opt dyadcov()} and {opt hamming()} build the columns of the corresponding ergm terms and name them as ergm does
+(with every character other than letters, digits and underscore replaced by an underscore, for example {cmd:nodefactor_gender_f}, {cmd:mix_gender_f_m}, {cmd:absdiff_age_1_5}, {cmd:diff_t_h_age}).
+The factor levels are the sorted distinct values of the variable (numbers in numerical order, strings in alphabetical order of their bytes); {opt nodefactor()}, {opt nodeifactor()} and {opt nodeofactor()} leave out the first level,
+as ergm does. A numeric variable can be a factor. These are also the columns latentnet's {cmd:socialitycov}, {cmd:sendercov} and {cmd:receivercov} give for a factor (or {cmd:force.factor = TRUE}). A variable with missing values is
+an error, as in ergm. The terms can be combined; the columns are ordered by option, not by the order on the command line. For an undirected network the upper triangle of each matrix is used, as latentnet does.
+
+{pstd}
+Not offered: {cmd:density} and {cmd:meandeg} (collinear with the intercept), {cmd:asymmetric} (not dyad independent), {cmd:dyadcov} for a directed network (its three columns depend on the reverse tie; use {opt edgecov()}), the
+two-mode terms ({cmd:b1cov}, {cmd:b1factor} and the others), the fixed {cmd:sender}, {cmd:receiver} and {cmd:sociality} columns of ergm, and self-loop terms.
 
 {title:Latent space model for social influence}
 

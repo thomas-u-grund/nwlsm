@@ -1,0 +1,1 @@
+In term ‘nodefactor’ in package ‘ergm’: Attribute ‘"m"’ has missing data, which is not currently supported by ergm.

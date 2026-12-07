@@ -23,7 +23,7 @@ program nwlsm, eclass
 	syntax anything(name=netname) [, Dim(integer 2) EDGEcov(string) ABSdiff(string) NODECov(string) NODEOcov(string) NODEIcov(string) NODEMatch(string) NSample(integer 4000) BURNin(integer 10000) ///
 		INTerval(integer 10) SEED(string) PILOT(integer 4) PLEN(integer 500) RANDOMstart SAVEDraws(string) ///
 		SENDER RECEIVER SOCiality SENDERVar(real 1) SENDERDf(real 3) RECEIVERVar(real 1) RECEIVERDf(real 3) SOCIALITYVar(real 1) SOCIALITYDf(real 3) BILinear MKLStarts(integer -1) CHAins(integer 1) THReads(integer 0) CLUsters(integer 0) FAMily(string) TRIals(string) DISPVar(real 1) DISPDf(real 3) ///
-		INFluence(string) NEIghbors(integer 0) WEIght(string) OBVar(real 100) OSIGma(numlist min=2 max=2 >0) BETAVar(real 9) ZVar(real -1) ZDf(real -1) ZVARMUL(real -1) ZDFMUL(real -1) CLMEANVAR(real -1) CLMEANVARMUL(real -1) CLPK(real -1) CLPKMUL(real -1) MLE]
+		INFluence(string) NEIghbors(integer 0) WEIght(string) OBVar(real 100) OSIGma(numlist min=2 max=2 >0) BETAVar(real 9) ZVar(real -1) ZDf(real -1) NODEFACTOR(string) NODEIFACTOR(string) NODEOFACTOR(string) NODEMATCHDIFF(string) NODEMIX(string) ABSDIFFCAT(string) ABSPOW(real 1) DIFF(string) DIFFDIR(string) DIFFSIGN(string) SMALLDIFF(string) SMALLCUTOFF(real -1) ATTRCOV(string) DYADCOV(string) HAMMING(string) LEVELS(string) KEEP(string) ZVARMUL(real -1) ZDFMUL(real -1) CLMEANVAR(real -1) CLMEANVARMUL(real -1) CLPK(real -1) CLPKMUL(real -1) MLE]
 	if `dim' < 1 | `dim' > 10 {
 		di as error "dim() must be an integer between 1 and 10"
 		error 198
@@ -165,7 +165,7 @@ program nwlsm, eclass
 			di as error "{p 0 0 2}`netname' is a two-mode network: influence(), sender and receiver are not available for it (use sociality).{p_end}"
 			error 198
 		}
-		if `"`absdiff'`nodecov'`nodeocov'`nodeicov'`nodematch'"' != "" {
+		if `"`absdiff'`nodecov'`nodeocov'`nodeicov'`nodematch'`nodefactor'`nodeifactor'`nodeofactor'`nodematchdiff'`nodemix'`absdiffcat'`diff'`smalldiff'`attrcov'`dyadcov'`hamming'"' != "" | `abspow' != 1 {
 			di as error "{p 0 0 2}`netname' is a two-mode network: node variable effects (absdiff(), nodecov(), nodematch() ...) are not available for it; use edgecov() with two-mode networks or matrices.{p_end}"
 			error 198
 		}
@@ -281,7 +281,7 @@ program nwlsm, eclass
 		}
 		local __names `__names' edgecov_`__c'
 	}
-	if "`absdiff'" != "" {
+	if "`absdiff'" != "" & `abspow' == 1 {
 		capture unab absdiff : `absdiff'
 		if _rc {
 			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
@@ -350,6 +350,14 @@ program nwlsm, eclass
 				di as error "`__nt'(): variable {bf:`__v'} has missing values"
 				error 416
 			}
+			if "`__nt'" == "nodematch" & `"`levels'`keep'"' != "" {
+				mata: st_local("__lk", strofreal(length(lsm_optfor(`"`levels'"', "`__v'")) + length(lsm_optfor(`"`keep'"', "`__v'"))))
+				if `__lk' {
+					mata: lsm_terms("nodematchlev", "`__v'", `__dir', `"`levels'"', `"`keep'"', 0, "", "")
+					local __names `__names' `__newnames'
+					continue
+				}
+			}
 			if `__isstr' mata: __nwlsm_xv = st_sdata(., "`__v'")
 			else mata: __nwlsm_xv = st_data(., "`__v'")
 			if "`__nt'" == "nodecov" mata: __nwlsm_X = __nwlsm_X \ (__nwlsm_xv * J(1, `nodes', 1) + J(`nodes', 1, 1) * __nwlsm_xv')
@@ -362,6 +370,177 @@ program nwlsm, eclass
 			capture mata: mata drop __nwlsm_xv
 			local __names `__names' `__nt'_`__v'
 		}
+	}
+	* the dyad-independent covariate terms of ergm (nodefactor, nodeifactor, nodeofactor, nodematch with diff, nodemix, absdiffcat, absdiff with pow, diff, smalldiff, attrcov,
+	* dyadcov, hamming): one block per column, as ergmMPLE() returns them (and latentnet imports them)
+	if `abspow' != 1 & "`absdiff'" == "" {
+		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+		di as error "abspow() belongs to absdiff()"
+		error 198
+	}
+	if `abspow' <= 0 {
+		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+		di as error "abspow() must be positive"
+		error 198
+	}
+	if `"`diffdir'`diffsign'"' != "" & `"`diff'"' == "" {
+		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+		di as error "diffdir() and diffsign() belong to diff()"
+		error 198
+	}
+	if `smallcutoff' != -1 & `"`smalldiff'"' == "" {
+		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+		di as error "smallcutoff() belongs to smalldiff()"
+		error 198
+	}
+	if `"`smalldiff'"' != "" & `smallcutoff' < 0 {
+		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+		di as error "smalldiff() needs smallcutoff(#), a non-negative number"
+		error 198
+	}
+	local __dd 0
+	if `"`diffdir'"' != "" {
+		if !inlist(lower(`"`diffdir'"'), "t-h", "h-t") {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "diffdir() must be t-h (tail minus head, the default) or h-t"
+			error 198
+		}
+		local __dd = (lower(`"`diffdir'"') == "h-t")
+	}
+	local __ds identity
+	if `"`diffsign'"' != "" {
+		local __ds = lower(`"`diffsign'"')
+		if !inlist("`__ds'", "identity", "abs", "posonly", "negonly") {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "diffsign() must be identity (the default), abs, posonly or negonly"
+			error 198
+		}
+	}
+	local __termopts "nodefactor nodeifactor nodeofactor nodematchdiff nodemix absdiffcat diff smalldiff"
+	if `abspow' != 1 local __termopts "`__termopts' absdiffpow"
+	foreach __kt of local __termopts {
+		local __vl `"``__kt''"'
+		if "`__kt'" == "absdiffpow" local __vl `"`absdiff'"'
+		if `"`__vl'"' == "" continue
+		if inlist("`__kt'", "nodeifactor", "nodeofactor") & !`__dir' {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "{p 0 0 2}`__kt'() needs a directed network; use nodefactor() for the undirected network {bf:`netname'}.{p_end}"
+			error 198
+		}
+		capture unab __ntv : `__vl'
+		if _rc {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "`=cond("`__kt'" == "absdiffpow", "absdiff", "`__kt'")'(): not a list of variables in the current dataset"
+			error 111
+		}
+		if !inlist("`__kt'", "nodefactor", "nodeifactor", "nodeofactor", "nodematchdiff", "nodemix") {
+			capture confirm numeric variable `__ntv'
+			if _rc {
+				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+				di as error "`=cond("`__kt'" == "absdiffpow", "absdiff", "`__kt'")'(): the variables must be numeric"
+				error 109
+			}
+		}
+		if _N != `nodes' {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "{p 0 0 2}`=cond("`__kt'" == "absdiffpow", "absdiff", "`__kt'")'() needs one observation per actor in the current dataset, in the order of the actors of {bf:`netname'} (the dataset has `=_N' observations, the network `nodes' actors).{p_end}"
+			error 198
+		}
+		_nwrowalign `netname'
+		foreach __v of local __ntv {
+			capture confirm string variable `__v'
+			if !_rc mata: st_local("__hm", strofreal(any(st_sdata(., "`__v'") :== "")))
+			else mata: st_local("__hm", strofreal(hasmissing(st_data(., "`__v'"))))
+			if `__hm' {
+				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+				di as error "`=cond("`__kt'" == "absdiffpow", "absdiff", "`__kt'")'(): variable {bf:`__v'} has missing values"
+				error 416
+			}
+			local __par 0
+			if "`__kt'" == "absdiffpow" local __par = `abspow'
+			if "`__kt'" == "diff" local __par = `__dd'
+			if "`__kt'" == "smalldiff" local __par = `smallcutoff'
+			capture noisily mata: lsm_terms("`__kt'", "`__v'", `__dir', `"`levels'"', `"`keep'"', `__par', "", "`__ds'")
+			if _rc {
+				local __rc = _rc
+				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+				exit `__rc'
+			}
+			local __names `__names' `__newnames'
+		}
+	}
+	if `"`attrcov'"' != "" {
+		local __na : word count `attrcov'
+		if mod(`__na', 2) {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "attrcov() takes pairs of a node variable and a matrix with one row and column for each of its levels"
+			error 198
+		}
+		_nwrowalign `netname'
+		forvalues __i = 1(2)`__na' {
+			local __v : word `__i' of `attrcov'
+			local __m : word `=`__i' + 1' of `attrcov'
+			capture confirm variable `__v'
+			if _rc | _N != `nodes' {
+				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+				di as error "attrcov(): {bf:`__v'} is not a variable of the current dataset with one observation per actor"
+				error 111
+			}
+			capture confirm matrix `__m'
+			if _rc {
+				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+				di as error "attrcov(): {bf:`__m'} is not a Stata matrix"
+				error 198
+			}
+			capture confirm string variable `__v'
+			if !_rc mata: st_local("__hm", strofreal(any(st_sdata(., "`__v'") :== "")))
+			else mata: st_local("__hm", strofreal(hasmissing(st_data(., "`__v'"))))
+			if `__hm' {
+				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+				di as error "attrcov(): variable {bf:`__v'} has missing values"
+				error 416
+			}
+			capture noisily mata: lsm_terms("attrcov", "`__v'", `__dir', "", "", 0, "`__m'", "")
+			if _rc {
+				local __rc = _rc
+				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+				exit `__rc'
+			}
+			local __names `__names' `__newnames'
+		}
+	}
+	if `"`dyadcov'"' != "" {
+		if `__dir' {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "{p 0 0 2}dyadcov() is available for undirected networks only: for a directed network ergm's dyadcov has three columns (mutual, upper and lower triangle) that depend on the reverse tie, so it is not dyad independent. Use edgecov() with a matrix.{p_end}"
+			error 198
+		}
+		foreach __c of local dyadcov {
+			capture confirm matrix `__c'
+			if _rc {
+				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+				di as error "dyadcov(): {bf:`__c'} is not a Stata matrix"
+				error 198
+			}
+			if rowsof(`__c') != `nodes' | colsof(`__c') != `nodes' {
+				capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+				di as error "{p 0 0 2}the matrix {bf:`__c'} must have `nodes' rows and columns, one for each actor of {bf:`netname'}.{p_end}"
+				error 198
+			}
+			* ergm uses the upper triangle of the matrix
+			mata: __nwlsm_X = __nwlsm_X \ lsm_sym(st_matrix("`__c'"))
+			local __names `__names' dyadcov_`__c'
+		}
+	}
+	foreach __c of local hamming {
+		capture _nwsyntax `__c', max(1) other(__hm)
+		if _rc | "`__hmis2mode'" == "true" | `__hmnodes' != `nodes' {
+			capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr
+			di as error "{p 0 0 2}hamming(): {bf:`__c'} must be a one-mode network of the same `nodes' actors as {bf:`netname'}.{p_end}"
+			error 198
+		}
+		mata: __nwlsm_X = __nwlsm_X \ lsm_hamming(*(`__hmnetobj'->get_matrix()), `__dir')
+		local __names `__names' hamming_`__c'
 	}
 	* the diagonal of a one-mode matrix is not a dyad: a missing diagonal (as in a network matrix) is set to 0, missing off-diagonal values stay an error
 	mata: st_local("__hm", strofreal(rows(__nwlsm_X) > 0 ? any((__nwlsm_X :>= .) :* (1 :- (J(rows(__nwlsm_X) / `nodes', 1, 1) # I(`nodes')))) : 0))

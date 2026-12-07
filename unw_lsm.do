@@ -38,6 +38,12 @@ capture mata: mata drop lsm_procR()
 capture mata: mata drop lsm_procrustes()
 capture mata: mata drop lsm_ymat()
 capture mata: mata drop lsm_node_covs()
+capture mata: mata drop lsm_terms()
+capture mata: mata drop lsm_optfor()
+capture mata: mata drop lsm_sym()
+capture mata: mata drop lsm_hamming()
+capture mata: mata drop lsm_cleanname()
+capture mata: mata drop lsm_numstr()
 capture mata: mata drop lsm_match_str()
 capture mata: mata drop lsm_bip_full()
 capture mata: mata drop lsm_bip_mask()
@@ -571,6 +577,237 @@ real matrix lsm_node_covs(string scalar var, real scalar n)
 
 	v = st_data(., var)
 	return(abs(v * J(1, n, 1) - J(n, 1, 1) * v'))
+}
+
+// ergm covariate terms ------------------------------------------------------------------------------------------------------------
+// the part of an option list "var: a b | var2: x" that belongs to var (tokens), empty if none
+string rowvector lsm_optfor(string scalar spec, string scalar var)
+{
+	string rowvector parts, res
+	string scalar p, nm
+	real scalar k, c
+
+	res = J(1, 0, "")
+	if (strtrim(spec) == "") return(res)
+	parts = tokens(spec, "|")
+	for (k = 1; k <= cols(parts); k++) {
+		p = strtrim(parts[k])
+		if (p == "|" | p == "") continue
+		c = strpos(p, ":")
+		if (c == 0) continue
+		nm = strtrim(substr(p, 1, c - 1))
+		if (nm == var) return(tokens(substr(p, c + 1, .)))
+	}
+	return(res)
+}
+
+// a label as a part of a coefficient name: every character other than letters, digits and underscore becomes an underscore
+string scalar lsm_cleanname(string scalar s)
+{
+	real scalar k
+	string scalar r, ch
+
+	r = ""
+	for (k = 1; k <= strlen(s); k++) {
+		ch = substr(s, k, 1)
+		r = r + (regexm(ch, "^[A-Za-z0-9_]$") ? ch : "_")
+	}
+	return(r)
+}
+
+// a number as R's as.character() writes it (leading zero, 15 significant digits)
+string colvector lsm_numstr(real colvector x)
+{
+	string colvector s
+	real scalar k
+
+	s = strtrim(strofreal(x, "%21.15g"))
+	for (k = 1; k <= rows(s); k++) {
+		if (substr(s[k], 1, 1) == ".") s[k] = "0" + s[k]
+		else if (substr(s[k], 1, 2) == "-.") s[k] = "-0" + substr(s[k], 2, .)
+	}
+	return(s)
+}
+
+// upper triangle copied to the lower, zero diagonal (what latentnet does with an ergm term of an undirected network)
+real matrix lsm_sym(real matrix B)
+{
+	real matrix U
+
+	U = B :* (J(rows(B), cols(B), 1) - lowertriangle(J(rows(B), cols(B), 1)))
+	return(U + U')
+}
+
+// ergm's hamming term: the change score of a tie is +1 where the reference has no tie and -1 where it has one
+real matrix lsm_hamming(real matrix R, real scalar dir)
+{
+	real matrix B
+
+	B = 1 :- 2 :* (editmissing(R, 0) :!= 0)
+	_diag(B, 0)
+	return(dir ? B : lsm_sym(B))
+}
+
+// Appends the covariate matrices of one ergm term for the node variable `var` to __nwlsm_X and returns the coefficient names in the local __newnames.
+// kind: nodefactor, nodeifactor, nodeofactor, nodematchdiff, nodematchlev, nodemix, absdiffcat, absdiffpow, diff, smalldiff, attrcov
+// levs, keep: the options of this variable (values of the levels, positions in the sorted levels); par: pow, direction (0 t-h, 1 h-t) or cutoff; aux: matrix name (attrcov); sign: diff sign.action
+void lsm_terms(string scalar kind, string scalar var, real scalar dir, string scalar levs, string scalar keep, real scalar par, string scalar aux, string scalar sign)
+{
+	external __nwlsm_X
+	real scalar n, L, l, l2, k, isstr, lo, ndl
+	real colvector x, idx, v, v2, ul, dv, sel, uvals
+	string colvector sx, lab
+	string rowvector lt, kt, nms
+	string scalar nm, pfx
+	real matrix B, M, Dm
+
+	n = st_nobs()
+	isstr = st_isstrvar(var)
+	nms = J(1, 0, "")
+	lt = lsm_optfor(levs, var)
+	kt = lsm_optfor(keep, var)
+	if (isstr) {
+		sx = st_sdata(., var)
+		ul = J(0, 1, .)
+		lab = uniqrows(sx)
+		idx = J(n, 1, .)
+		for (k = 1; k <= n; k++) idx[k] = selectindex(lab :== sx[k])[1]
+	}
+	else {
+		x = st_data(., var)
+		ul = uniqrows(x)
+		lab = lsm_numstr(ul)
+		idx = J(n, 1, .)
+		for (k = 1; k <= n; k++) idx[k] = selectindex(ul :== x[k])[1]
+	}
+	if (kind == "absdiffcat") {
+		// the distinct positive absolute differences are the levels
+		Dm = abs(x * J(1, n, 1) - J(n, 1, 1) * x')
+		dv = uniqrows(vec(Dm))
+		dv = select(dv, dv :> 0)
+		ul = dv
+		lab = lsm_numstr(dv)
+	}
+	L = rows(lab)
+	// the selected levels
+	if (cols(kt) > 0) {
+		sel = strtoreal(kt)'
+		if (any(sel :>= .) | any(sel :< 1) | any(sel :> L) | any(sel :!= floor(sel))) {
+			errprintf("keep(): the positions for {bf:%s} must be integers between 1 and %g (the number of levels)\n", var, L)
+			exit(198)
+		}
+	}
+	else if (cols(lt) > 0) {
+		sel = J(cols(lt), 1, .)
+		for (k = 1; k <= cols(lt); k++) {
+			if (isstr & kind != "absdiffcat") lo = selectindex(lab :== lt[k])
+			else lo = selectindex(abs(ul :- strtoreal(lt[k])) :< 1e-12)
+			if (length(lo) == 0) {
+				errprintf("levels(): {bf:%s} has no level %s\n", var, lt[k])
+				exit(198)
+			}
+			sel[k] = lo[1]
+		}
+	}
+	else if (anyof(("nodefactor", "nodeifactor", "nodeofactor"), kind)) sel = (L > 1 ? (2::L) : J(0, 1, .))
+	else sel = (1::L)
+	pfx = kind
+	if (kind == "nodematchdiff") pfx = "nodematch"
+	if (kind == "absdiffcat") pfx = "absdiff"
+	if (anyof(("nodefactor", "nodeifactor", "nodeofactor"), kind)) {
+		for (k = 1; k <= rows(sel); k++) {
+			v = (idx :== sel[k])
+			if (kind == "nodefactor") B = v * J(1, n, 1) + J(n, 1, 1) * v'
+			else if (kind == "nodeofactor") B = v * J(1, n, 1)
+			else B = J(n, 1, 1) * v'
+			_diag(B, 0)
+			__nwlsm_X = __nwlsm_X \ (dir ? B : lsm_sym(B))
+			nms = nms, (pfx + "_" + var + "_" + lsm_cleanname(lab[sel[k]]))
+		}
+	}
+	else if (kind == "nodematchdiff") {
+		for (k = 1; k <= rows(sel); k++) {
+			v = (idx :== sel[k])
+			B = v * v'
+			_diag(B, 0)
+			__nwlsm_X = __nwlsm_X \ (dir ? B : lsm_sym(B))
+			nms = nms, (pfx + "_" + var + "_" + lsm_cleanname(lab[sel[k]]))
+		}
+	}
+	else if (kind == "nodematchlev") {
+		B = J(n, n, 0)
+		for (k = 1; k <= rows(sel); k++) {
+			v = (idx :== sel[k])
+			B = B + v * v'
+		}
+		_diag(B, 0)
+		__nwlsm_X = __nwlsm_X \ (dir ? B : lsm_sym(B))
+		nms = nms, ("nodematch_" + var)
+	}
+	else if (kind == "nodemix") {
+		// ergm: cells (tail level, head level) over the selected levels, the first cell dropped; directed: head level outer, tail level inner;
+		// undirected: unordered pairs, the larger level outer. A given set of levels is used for both.
+		ndl = rows(sel)
+		lo = 0
+		for (l2 = 1; l2 <= ndl; l2++) {
+			for (l = 1; l <= (dir ? ndl : l2); l++) {
+				lo++
+				if (lo == 1) continue
+				v = (idx :== sel[l]); v2 = (idx :== sel[l2])
+				B = v * v2'
+				if (!dir & l != l2) B = B + v2 * v'
+				_diag(B, 0)
+				__nwlsm_X = __nwlsm_X \ (dir ? B : lsm_sym(B))
+				nms = nms, ("mix_" + var + "_" + lsm_cleanname(lab[sel[l]]) + "_" + lsm_cleanname(lab[sel[l2]]))
+			}
+		}
+	}
+	else if (kind == "absdiffcat") {
+		for (k = 1; k <= rows(sel); k++) {
+			B = (abs(Dm :- ul[sel[k]]) :< 1e-12)
+			_diag(B, 0)
+			__nwlsm_X = __nwlsm_X \ (dir ? B : lsm_sym(B))
+			nms = nms, (pfx + "_" + var + "_" + lsm_cleanname(lab[sel[k]]))
+		}
+	}
+	else if (kind == "absdiffpow") {
+		B = abs(x * J(1, n, 1) - J(n, 1, 1) * x') :^ par
+		_diag(B, 0)
+		__nwlsm_X = __nwlsm_X \ (dir ? B : lsm_sym(B))
+		nms = nms, ("absdiff" + lsm_cleanname(lsm_numstr(par)) + "_" + var)
+	}
+	else if (kind == "diff") {
+		B = x * J(1, n, 1) - J(n, 1, 1) * x'
+		if (par == 1) B = -B
+		if (sign == "abs") B = abs(B)
+		else if (sign == "posonly") B = B :* (B :> 0)
+		else if (sign == "negonly") B = B :* (B :< 0)
+		_diag(B, 0)
+		__nwlsm_X = __nwlsm_X \ (dir ? B : lsm_sym(B))
+		nm = (par == 1 ? "h_t" : "t_h")
+		if (sign == "abs") nms = nms, ("diff_abs_" + var)
+		else if (sign == "posonly" | sign == "negonly") nms = nms, ("diff_" + sign + "_" + nm + "_" + var)
+		else nms = nms, ("diff_" + nm + "_" + var)
+	}
+	else if (kind == "smalldiff") {
+		B = (abs(x * J(1, n, 1) - J(n, 1, 1) * x') :<= par)
+		_diag(B, 0)
+		__nwlsm_X = __nwlsm_X \ (dir ? B : lsm_sym(B))
+		nms = nms, ("smalldiff_" + var + lsm_cleanname(lsm_numstr(par)))
+	}
+	else if (kind == "attrcov") {
+		M = st_matrix(aux)
+		if (rows(M) != L | cols(M) != L) {
+			errprintf("attrcov(): the matrix {bf:%s} must have one row and column for each of the %g levels of {bf:%s}\n", aux, L, var)
+			exit(198)
+		}
+		B = J(n, n, 0)
+		for (k = 1; k <= n; k++) B[k, .] = M[idx[k], idx']
+		_diag(B, 0)
+		__nwlsm_X = __nwlsm_X \ (dir ? B : lsm_sym(B))
+		nms = nms, ("attrcov_" + var)
+	}
+	st_local("__newnames", invtokens(nms))
 }
 
 // the n x n matrix (n = n1 + n2) of a two-mode network B (n1 x n2): B between the modes (symmetric), fill within the modes and on the diagonal
