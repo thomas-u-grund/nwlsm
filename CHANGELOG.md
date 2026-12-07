@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [1.2.1] - 2026-12-08
+
+Patch release: `nwlsmselect` accepts up to 12 clusters; the dialog offers the new options.
+
+### Results that change
+
+None. Calls that stopped with an error under 1.2.0 (`nwlsmselect, clusters(7)` and above) now run.
 
 ### Added
 

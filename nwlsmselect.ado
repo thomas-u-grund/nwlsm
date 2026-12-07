@@ -1,4 +1,4 @@
-*! version 1.2.0  07dec2026 nwlsmselect
+*! version 1.2.1  08dec2026 nwlsmselect
 * Copyright (C) 2026 Thomas U. Grund. Part of nwlsm; GNU GPL-3 (see LICENSE).
 
 capture program drop nwlsmselect
