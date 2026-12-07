@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.1.1  06dec2026 author: Thomas Grund}{...}
+{* *! version 1.2.0  07dec2026 author: Thomas Grund}{...}
 
 
 {title:Title}
@@ -483,4 +483,4 @@ Thomas U. Grund, RWTH Aachen University{break}
 {help nwcommands}, {help nwset}
 
 {hline}
-{pstd}{it:nwlsm version 1.1.1, 6 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwlsm version 1.2.0, 7 December 2026}{p_end}{* nwversion}

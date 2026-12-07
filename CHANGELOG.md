@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.2.0] - 2026-12-07
+
+Minor release: closes gaps to latentnet (cluster hyperparameters, more than six clusters, the squared Euclidean distance term, per-coefficient priors) and adds the covariate terms of ergm. **Plugin protocol 9**: the Linux and Windows plugins must be rebuilt by CI (`build-plugins.yml`) and the plugin files of the release committed from the CI artifacts before tagging; the Mata library `lib/lnwlsm.mlib` is rebuilt with Stata 17 and requires plugin protocol 9 (the committed macOS plugin is still the protocol 8 build until CI replaces it: a protocol 8 plugin is refused with the message to reinstall). The core requirement stays 3.26.0 and the nwcommands Mata library is not touched, so no lockstep rebuild of the other model packages is needed.
+
+### Results that change
+
+One, and only for a call that gave no sensible result before: with `clusters()` the options `zvar()` and `zdf()` were accepted but ignored; they now act on the variances of the cluster positions (latentnet's `var` and `var.df` of `euclidean(d, G)`). Every other call that worked in 1.1.1 gives the same results for the same data and seed: a fixed-seed comparison of 13 models (binary, valued, directed, undirected, clusters, bilinear, chains, `mle`, priors; 35,275 stored numbers) between 1.1.1 and this release differs in no digit (`cscripts/regress_fits.do`, `cscripts/regress_compare.py`).
+
+### Added
+
+- **Cluster hyperparameters:** `clmeanvar()`, `clpk()` and the multipliers `zvarmul()`, `zdfmul()`, `clmeanvarmul()`, `clpkmul()` (latentnet's `var.mul`, `var.df.mul`, `mean.var`, `mean.var.mul`, `pK`, `pK.mul` of `euclidean(d, G)`); `zvar()` and `zdf()` work with `clusters()`. Prior values equal latentnet's for four settings; posterior means within Monte Carlo error. `e(prior_clmeanvar)`, `e(prior_clpk)`. Test `test_nwlsm_clprior`.
+- **`clusters()` up to 12** (was 6): the labels of the draws are corrected by the assignment (Hungarian) algorithm when there are more than six clusters; up to six the enumeration of all permutations of earlier versions is kept, so those results do not change. Planted network of 120 actors with 8 clusters: adjusted Rand index with the planted clusters and with latentnet's classification, intercept against latentnet. Test `test_nwlsm_clusters_g8`. `nwlsmselect` accepts 2 to 12 clusters.
+- **Covariate terms of ergm:** `nodefactor()`, `nodeifactor()`, `nodeofactor()`, `nodematchdiff()`, `nodemix()`, `absdiffcat()`, `absdiff(, abspow())`, `diff()`, `diffdir()`, `diffsign()`, `smalldiff()`, `attrcov()`, `dyadcov()` (undirected), `hamming()`, `nodematch()` with `levels()`/`keep()`. Design matrices equal latentnet's (as imported from ergm) exactly, names and order included, in 47 cases (tolerance 0; 1e-15 for the fractional power); two fits against `ergmm`. Not offered: `density`, `meandeg`, `asymmetric`, `dyadcov` for directed networks (it depends on the reverse tie), `mm` and the two-mode terms. Tests `test_nwlsm_terms`, `test_nwlsm_terms_fit`.
+- **`euclidean2`:** squared Euclidean distance as the latent term (latentnet's `euclidean2(d)`); native sampler (latent type 2), maximum likelihood (`mle`), minimum Kullback-Leibler fit, `estat bic`, `estat waic`, `gof`, `ppcheck`, `predict`, sociality effects and clusters work as for the other latent terms (`test_nwlsm_euclidean2_estat`); it cannot be combined with `bilinear` or `influence()`. `e(latent)` is `euclidean2`. Against `ergmm(~euclidean2(d = 2))`: the maximum likelihood log likelihood and intercept agree to the printed digits, posterior means and log likelihood within 0.5 combined standard errors of latentnet's three chains (largest z 0.47, two networks), correlation of the tie probabilities 0.9998. Tests `test_nwlsm_euclidean2` and (likelihood, one-actor updates, MKL gradient of the plugin) `test_nwlsm_check`.
+- **Prior mean and variance of single coefficients:** `priormean()`, `priorvar()`, `noadjustvar` (latentnet's `beta.mean`, `beta.var`, `adjust.beta.var`); `e(prior_beta)`. The default (mean 0, no list) is the previous behaviour. A prior of variance 1e-6 pins a coefficient at its mean; against latentnet with N(1.5, 0.5) and N(0.2, 0.3) priors the posterior means agree within 0.3 combined standard errors. Test `test_nwlsm_priormean`.
+- Dev: `cscripts/regress_fits.do`, `cscripts/regress_compare.py` (fixed-seed before/after comparison), R references in `dev/`.
+
+### Fixed
+
+- **`nwame`:** a valued network with no observed dyad (all ties missing) stops with r(416) and a message instead of r(504) "estimates post: matrix has missing values".
+- README status line.
+
 ## [1.1.1] - 2026-12-06
 
 Patch release: two fixes. No result of a call that worked changes.
