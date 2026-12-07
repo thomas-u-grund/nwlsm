@@ -791,7 +791,7 @@ void LsmFit(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 	external __nwlsm_pr
 	class LsmNat scalar N
 	real scalar fam, disp0, n, nc, K, S, Sc, C, G, ng, k, it, rows_, off, nd, matok, na, t, i, g2, bi, hasio, q, s20
-	real rowvector prior, pvar, b0, flags, mb, act, cl, isv
+	real rowvector prior, pvar, b0, flags, mb, act, cl, isv, pr
 	real matrix Ob, Wm, PR, Bj
 	real colvector Os2, Ol, bols, ores
 	real matrix Z0, DispD, beta, Zs, Dbar, Zm, Za, Zr, T, EP, Pm, VT, Es, Ev, Eall, EPrior, E0, Em, S2, RH, Mu, Lam, Kd, PI, Q, S2r, Lr, Kr, MUa, R, Zi
@@ -813,12 +813,31 @@ void LsmFit(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 	na = sum(act)
 	pvar = lsm_priorvar(X, n, dir, (rows(__nwlsm_pr) == 0 ? 9 : __nwlsm_pr[1]))
 	prior = (0.125 * n^(2 / d), sqrt(n), 0.125 * n^(2 / d))
-	if (rows(__nwlsm_pr) > 0) {
-		if (__nwlsm_pr[2] > 0) prior[1] = __nwlsm_pr[2]
-		if (__nwlsm_pr[3] > 0) prior[2] = __nwlsm_pr[3]
-	}
 	cl = J(1, 5, 0)
 	if (G > 0) cl = (G, 0.125 * (n / G)^(2 / d), sqrt(n / G), 2 * 0.125 * n^(2 / d), sqrt(n / G))
+	if (rows(__nwlsm_pr) > 0) {
+		// __nwlsm_pr = (betavar, zvar, zdf, zvarmul, zdfmul, clmeanvarmul, clpkmul, clmeanvar, clpk); -1 / missing: the default
+		pr = __nwlsm_pr, J(1, max((0, 9 - cols(__nwlsm_pr))), -1)
+		if (G == 0) {
+			// latentnet: Z.var = var.mul n^(2/d) and Z.var.df = var.df.mul sqrt(n) unless given
+			if (pr[2] > 0) prior[1] = pr[2]
+			else if (pr[4] > 0) prior[1] = pr[4] * n^(2 / d)
+			if (pr[3] > 0) prior[2] = pr[3]
+			else if (pr[5] > 0) prior[2] = pr[5] * sqrt(n)
+		}
+		else {
+			// with clusters the same options act on the cluster variances (latentnet's var, var.df), mean.var = mean.var.mul var G^(2/d), pK = pK.mul sqrt(n/G)
+			if (pr[2] > 0) cl[2] = pr[2]
+			else if (pr[4] > 0) cl[2] = pr[4] * (n / G)^(2 / d)
+			if (pr[3] > 0) cl[3] = pr[3]
+			else if (pr[5] > 0) cl[3] = pr[5] * sqrt(n / G)
+			if (pr[8] > 0) cl[4] = pr[8]
+			else if (pr[2] > 0 | pr[4] > 0) cl[4] = (pr[6] > 0 ? pr[6] : 2) * cl[2] * G^(2 / d)
+			else if (pr[6] > 0) cl[4] = pr[6] * 0.125 * n^(2 / d)
+			if (pr[9] > 0) cl[5] = pr[9]
+			else if (pr[7] > 0) cl[5] = pr[7] * sqrt(n / G)
+		}
+	}
 	EPrior = (opt[5], opt[6], opt[5] \ opt[7], opt[8], opt[7] \ opt[9], opt[10], opt[9])
 	E0 = J(n, 3, 0)
 	if (args() < 14) tr = J(0, 0, .)
@@ -1033,6 +1052,8 @@ void LsmFit(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 	}
 	st_local("__priorscale", strofreal(G > 0 ? cl[2] : prior[1], "%18.10g"))
 	st_local("__priordf", strofreal(G > 0 ? cl[3] : prior[2], "%18.10g"))
+	st_local("__priorcmv", strofreal(cl[4], "%18.10g"))
+	st_local("__priorpk", strofreal(cl[5], "%18.10g"))
 	st_matrix(nm[4] + "_pv", pvar)
 	st_matrix(nm[4] + "_b0", b0)
 	external __nwlsm_beta, __nwlsm_llk, __nwlsm_s2, __nwlsm_Z, __nwlsm_D, __nwlsm_ZA, __nwlsm_ev, __nwlsm_E, __nwlsm_P, __nwlsm_MZ, __nwlsm_C, __nwlsm_K, __nwlsm_lam, __nwlsm_disp, __nwlsm_fam

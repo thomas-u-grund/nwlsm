@@ -37,7 +37,10 @@ A two-mode network is fitted as latentnet fits a bipartite network: the actors o
 {synopt :{opt tri:als(spec)}}binomial family: the number of trials, as a number, a network or a Stata matrix{p_end}
 {synopt :{opt mle}}maximum likelihood fit of the coefficients and positions without priors and without a posterior sample (latentnet's {cmd:tofit = "mle"}); see below{p_end}
 {synopt :{opt betav:ar(#)}}prior variance of the intercept (default 9); for a covariate it is divided by the mean square of the covariate over the dyads, as in latentnet's {cmd:beta.var}{p_end}
-{synopt :{opt zvar(#)}, {opt zdf(#)}}scale and degrees of freedom of the scaled inverse chi-squared prior of the variance of the positions; defaults 0.125 n^(2/d) and sqrt(n) (latentnet's {cmd:Z.var} and {cmd:Z.var.df}){p_end}
+{synopt :{opt zvar(#)}, {opt zdf(#)}}scale and degrees of freedom of the scaled inverse chi-squared prior of the variance of the positions (with {opt clusters()}: of the variances of the clusters); defaults 0.125 n^(2/d) and sqrt(n) (with clusters 0.125 (n/G)^(2/d) and sqrt(n/G)); latentnet's {cmd:var} and {cmd:var.df} of {cmd:euclidean()}{p_end}
+{synopt :{opt zvarmul(#)}, {opt zdfmul(#)}}the same as multipliers of the defaults, as latentnet's {cmd:var.mul} (default 1/8) and {cmd:var.df.mul} (default 1); ignored when {opt zvar()} or {opt zdf()} is given{p_end}
+{synopt :{opt clmeanvar(#)}, {opt clpk(#)}}clusters: variance of the prior of the cluster means and Dirichlet parameter of the mixing proportions; defaults 2 x scale x G^(2/d) (with the default scale 2 x 0.125 n^(2/d)) and sqrt(n/G); latentnet's {cmd:mean.var} and {cmd:pK}{p_end}
+{synopt :{opt clmeanvarmul(#)}, {opt clpkmul(#)}}the same as multipliers, as latentnet's {cmd:mean.var.mul} (default 2) and {cmd:pK.mul} (default 1){p_end}
 {synopt :{opt dispv:ar(#)}, {opt dispd:f(#)}}normal family: scale (default 1) and degrees of freedom (default 3) of the prior of the dispersion (the variance of the values){p_end}
 {synopt :{opt dim(#)}}number of latent dimensions, 1 to 10; default {cmd:2}{p_end}
 {synopt :{opt edgecov(list)}}edge covariates: networks of the same actors, or Stata matrices with one row and column per actor; the diagonal is ignored, missing values off the diagonal are an error{p_end}
@@ -191,7 +194,7 @@ made much faster than that, because its updates of the positions are sequential.
 {pstd}
 {opt clusters(G)} replaces the single normal distribution of the positions by a mixture of {it:G} spherical normal distributions as in latentnet: z_i ~ N(mu_g, s2_g I) for actor {it:i} in cluster {it:g},
 mu_g ~ N(0, omega2 I), s2_g with a scaled inverse chi-squared prior, and mixing proportions with a Dirichlet prior. The defaults follow latentnet: scale 0.125 (n/G)^(2/d) and sqrt(n/G) degrees of freedom for the cluster variances,
-omega2 = 2 x 0.125 n^(2/d), and Dirichlet parameter sqrt(n/G). The memberships are sampled together with the other parameters. The labels of the clusters are arbitrary in every draw; they are corrected by
+omega2 = 2 x 0.125 n^(2/d), and Dirichlet parameter sqrt(n/G). The options {opt zvar()}, {opt zdf()}, {opt clmeanvar()} and {opt clpk()} (and the multipliers {opt zvarmul()}, {opt zdfmul()}, {opt clmeanvarmul()} and {opt clpkmul()}) change these; they correspond to the arguments {cmd:var}, {cmd:var.df}, {cmd:mean.var}, {cmd:pK} and {cmd:var.mul}, {cmd:var.df.mul}, {cmd:mean.var.mul}, {cmd:pK.mul} of latentnet's {cmd:euclidean(d, G, ...)} and {cmd:bilinear(d, G, ...)}. As in latentnet, a given absolute value takes precedence over the multiplier, and the default of the variance of the cluster means follows a given scale of the cluster variances (2 x scale x G^(2/d)). The memberships are sampled together with the other parameters. The labels of the clusters are arbitrary in every draw; they are corrected by
 permuting the labels of each draw to agree as well as possible with the posterior membership probabilities (first those of the draw that started the minimum Kullback-Leibler fit, then three rounds with the probabilities found so far).
 The result: {cmd:e(Q)} (posterior probability that an actor belongs to a cluster), {cmd:e(class)} (the most probable cluster of each actor), {cmd:e(cmeans)} (posterior mean cluster centres, aligned to the
 minimum Kullback-Leibler positions), {cmd:e(lambda)} (mixing proportions: mean and sd) and one variance for each cluster in {cmd:e(vsummary)}. The classification and the centres are label-corrected and aligned
@@ -357,6 +360,7 @@ These matrices are stored when the number of actors fits into a Stata matrix.
 {synopt :{cmd:e(ll_mean)}, {cmd:e(ll_sd)}}posterior mean and standard deviation of the log likelihood{p_end}
 {synopt :{cmd:e(sigma2_mean)}, {cmd:e(sigma2_sd)}}posterior mean and standard deviation of s2{p_end}
 {synopt :{cmd:e(prior_scale)}, {cmd:e(prior_df)}}scale and degrees of freedom of the prior of s2{p_end}
+{synopt :{cmd:e(prior_clmeanvar)}, {cmd:e(prior_clpk)}}with {opt clusters()}: variance of the prior of the cluster means, Dirichlet parameter of the mixing proportions{p_end}
 {synopt :{cmd:e(mkl_start)}, {cmd:e(mkl_iter)}, {cmd:e(mkl_obj)}}draw that started the MKL fit, its iterations, the maximised log likelihood of the posterior mean tie probabilities{p_end}
 {synopt :{cmd:e(b)}, {cmd:e(V)}}posterior means and covariance of the coefficients{p_end}
 {synopt :{cmd:e(summary)}}mean, sd, Monte Carlo s.e. and 95 percent interval of each coefficient{p_end}

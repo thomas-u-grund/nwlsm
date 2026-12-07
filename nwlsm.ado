@@ -23,7 +23,7 @@ program nwlsm, eclass
 	syntax anything(name=netname) [, Dim(integer 2) EDGEcov(string) ABSdiff(string) NODECov(string) NODEOcov(string) NODEIcov(string) NODEMatch(string) NSample(integer 4000) BURNin(integer 10000) ///
 		INTerval(integer 10) SEED(string) PILOT(integer 4) PLEN(integer 500) RANDOMstart SAVEDraws(string) ///
 		SENDER RECEIVER SOCiality SENDERVar(real 1) SENDERDf(real 3) RECEIVERVar(real 1) RECEIVERDf(real 3) SOCIALITYVar(real 1) SOCIALITYDf(real 3) BILinear MKLStarts(integer -1) CHAins(integer 1) THReads(integer 0) CLUsters(integer 0) FAMily(string) TRIals(string) DISPVar(real 1) DISPDf(real 3) ///
-		INFluence(string) NEIghbors(integer 0) WEIght(string) OBVar(real 100) OSIGma(numlist min=2 max=2 >0) BETAVar(real 9) ZVar(real -1) ZDf(real -1) MLE]
+		INFluence(string) NEIghbors(integer 0) WEIght(string) OBVar(real 100) OSIGma(numlist min=2 max=2 >0) BETAVar(real 9) ZVar(real -1) ZDf(real -1) ZVARMUL(real -1) ZDFMUL(real -1) CLMEANVAR(real -1) CLMEANVARMUL(real -1) CLPK(real -1) CLPKMUL(real -1) MLE]
 	if `dim' < 1 | `dim' > 10 {
 		di as error "dim() must be an integer between 1 and 10"
 		error 198
@@ -495,12 +495,20 @@ program nwlsm, eclass
 	}
 	tempname B V T D Z ACC PP MB ZM ME VT ES ER EO RH QM CM LM CLS WM PRM
 	if !`__io' mata: __nwlsm_in = J(0, 0, .)
-	if `betavar' <= 0 | (`zvar' != -1 & `zvar' <= 0) | (`zdf' != -1 & `zdf' <= 0) {
+	if `betavar' <= 0 | (`zvar' != -1 & `zvar' <= 0) | (`zdf' != -1 & `zdf' <= 0) | (`zvarmul' != -1 & `zvarmul' <= 0) | (`zdfmul' != -1 & `zdfmul' <= 0) | ///
+		(`clmeanvar' != -1 & `clmeanvar' <= 0) | (`clmeanvarmul' != -1 & `clmeanvarmul' <= 0) | (`clpk' != -1 & `clpk' <= 0) | (`clpkmul' != -1 & `clpkmul' <= 0) {
 		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_in
-		di as error "betavar(), zvar() and zdf() must be positive"
+		di as error "{p 0 0 2}betavar(), zvar(), zdf(), zvarmul(), zdfmul(), clmeanvar(), clmeanvarmul(), clpk() and clpkmul() must be positive.{p_end}"
 		error 198
 	}
-	mata: __nwlsm_pr = (`=cond(`betavar' == 9 & `zvar' == -1 & `zdf' == -1, "J(0, 3, .)", "`betavar', `zvar', `zdf'")')
+	if `clusters' == 0 & (`clmeanvar' != -1 | `clmeanvarmul' != -1 | `clpk' != -1 | `clpkmul' != -1) {
+		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_in
+		di as error "clmeanvar(), clmeanvarmul(), clpk() and clpkmul() belong to clusters()"
+		error 198
+	}
+	* the prior vector: betavar, zvar, zdf (-1: default), then the multipliers zvarmul, zdfmul, clmeanvarmul, clpkmul and the cluster values clmeanvar, clpk (-1: default)
+	local __prdef = (`betavar' == 9 & `zvar' == -1 & `zdf' == -1 & `zvarmul' == -1 & `zdfmul' == -1 & `clmeanvar' == -1 & `clmeanvarmul' == -1 & `clpk' == -1 & `clpkmul' == -1)
+	mata: __nwlsm_pr = (`=cond(`__prdef', "J(0, 3, .)", "`betavar', `zvar', `zdf', `zvarmul', `zdfmul', `clmeanvarmul', `clpkmul', `clmeanvar', `clpk'")')
 	capture noisily mata: LsmFit(__nwlsm_y, `__dir', __nwlsm_X, `dim', `nsample', `burnin', `interval', `__seed', `pilot', `plen', ///
 		`=("`randomstart'" != "")', strtoreal(tokens("`__opt'")), ("`B'", "`V'", "`T'", "`D'", "`Z'", "`ACC'", "`PP'", "`MB'", "`ZM'", "`ME'", "`VT'", "`ES'", "`ER'", "`EO'", "`RH'", "`QM'", "`CM'", "`LM'", "`CLS'", "`WM'", "`PRM'"), __nwlsm_tr, __nwlsm_in)
 	local __rc = _rc
@@ -612,6 +620,10 @@ program nwlsm, eclass
 	}
 	ereturn scalar prior_scale = `__priorscale'
 	ereturn scalar prior_df = `__priordf'
+	if `clusters' > 0 {
+		ereturn scalar prior_clmeanvar = `__priorcmv'
+		ereturn scalar prior_clpk = `__priorpk'
+	}
 	ereturn scalar mkl_start = `__mklstart'
 	ereturn scalar mkl_iter = `__mkliter'
 	ereturn scalar mkl_obj = `__mklobj'
