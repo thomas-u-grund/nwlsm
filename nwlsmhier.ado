@@ -1,4 +1,4 @@
-*! version 1.2.1  08dec2026 nwlsmhier
+*! version 1.2.2  08dec2026 nwlsmhier
 * Copyright (C) 2026 Thomas U. Grund. Part of nwlsm; GNU GPL-3 (see LICENSE).
 * nwlsmhier: hierarchical model for the social influence model of several networks (no counterpart in R). The coefficients of the outcome equation of network j have the
 * distribution N(mu, diag(tau2)) across the networks; every network has its own latent space and its own error variance.

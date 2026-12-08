@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.2.1  08dec2026 author: Thomas Grund}{...}
+{* *! version 1.2.2  08dec2026 author: Thomas Grund}{...}
 
 
 {title:Title}
@@ -19,10 +19,13 @@
 {synoptline}
 {synopt :{opt dims(# #)}}the two latent dimensions on the axes; default {cmd:1 2}{p_end}
 {synopt :{opt mean}}plot the mean of the aligned draws {cmd:e(Zmean)} instead of the minimum Kullback-Leibler positions {cmd:e(Z)}{p_end}
-{synopt :{opt color(varname)}}colour the actors by the values of a numeric or string variable (at most 15 values; the groups of a string variable are in alphabetical order); the legend shows its value labels, if it has them, and its variable label as the legend title{p_end}
-{synopt :{opt colors(list)}}colours of the groups of {opt color()} or {opt clusters}: a list of Stata colour names, or {cmd:gray}, where the groups differ by gray value and by marker (filled and hollow circles, diamonds, triangles, squares) so that they stay apart in a black-and-white print{p_end}
+{synopt :{opt color(varname)}}colour the actors by the values of a numeric or string variable (at most 15 values; the groups of a string variable are in alphabetical order); the legend shows its value
+labels, if it has them, and its variable label as the legend title{p_end}
+{synopt :{opt colors(list)}}colours of the groups of {opt color()} or {opt clusters}: a list of Stata colour names, or {cmd:gray}, where the groups differ by gray value and by marker (filled and
+hollow circles, diamonds, triangles, squares) so that they stay apart in a black-and-white print{p_end}
 {synopt :{opt clus:ters}}colour the actors by their latent cluster (after {cmd:nwlsm, clusters()}); not with {opt color()}{p_end}
-{synopt :{opt size(spec)}}size the actors by {cmd:sender}, {cmd:receiver} or {cmd:sociality} (posterior mean effects of the fit), by {cmd:influence} (the influence each actor exerts, after the influence model) or by a numeric variable{p_end}
+{synopt :{opt size(spec)}}size the actors by {cmd:sender}, {cmd:receiver} or {cmd:sociality} (posterior mean effects of the fit), by {cmd:influence} (the influence each actor exerts, after the
+influence model) or by a numeric variable{p_end}
 {synopt :{opt label(varname)}}label the actors with a string variable, or with a numeric variable (its value labels, or the numbers where it has none){p_end}
 {synopt :{opt labs:ize(string)}}size of the labels; default {cmd:vsmall}{p_end}
 {synopt :{opt labp:osition(string)}}position of the labels as a clock position (0 to 12), or {cmd:auto}; default {cmd:auto}{p_end}
@@ -41,7 +44,8 @@
 {synopt :{opt noeq:ual}}do not force equal scales: the plot is square and each axis spans its own range (by default one unit has the same length on both axes){p_end}
 {synopt :{opt exp:ort(filename [, options])}}export the graph with {help graph export}, replacing an existing file; the extension of {it:filename} sets the format{p_end}
 {synopt :{opt name(name)}}name of the graph{p_end}
-{synopt :{it:twoway_options}}other options of {help twoway}, such as {cmd:title()}, {cmd:scheme()} or {cmd:saving()}; they come last and override the defaults. Titles, subtitles, axis titles and the legend title are black by default, also a {cmd:title()} or {cmd:subtitle()} you give (unless it has its own {cmd:color()}){p_end}
+{synopt :{it:twoway_options}}other options of {help twoway}, such as {cmd:title()}, {cmd:scheme()} or {cmd:saving()}; they come last and override the defaults. Titles, subtitles, axis titles and the
+legend title are black by default, also a {cmd:title()} or {cmd:subtitle()} you give (unless it has its own {cmd:color()}){p_end}
 {synoptline}
 
 
@@ -51,18 +55,23 @@
 {cmd:nwlsmplot} draws the positions of the actors after {cmd:nwlsm} in the plane of two latent dimensions. The ties of the network are drawn as light lines (an undirected
 tie once, a directed tie as an arrow from sender to receiver, or with {opt noarrows} as a line). {opt color()}, {opt size()} and {opt label()} take variables with one observation per
 actor, in the order of the actors of the network, as the other plot commands of the family do. The positions are identified only up to rotation and reflection, so that the
-orientation of the axes carries no meaning. Because only distances carry meaning, the two axes have the same scale (one unit is equally long on both), so that distances and the variance circles are drawn undistorted; the plot region takes the shape of the range of the points, circles, draws and cluster means. {opt noequal} switches this off; an {opt aspectratio()} given as a twoway option replaces the equal-scale aspect ratio.
+orientation of the axes carries no meaning. Because only distances carry meaning, the two axes have the same scale (one unit is equally long on both), so that distances and the variance circles are
+drawn undistorted; the plot region takes the shape of the range of the points, circles, draws and cluster means. {opt noequal} switches this off; an {opt aspectratio()} given as a twoway option
+replaces the equal-scale aspect ratio.
 
 {pstd}
 {opt draws()} shows the uncertainty of the positions: the draws of the sampler kept by the last {cmd:nwlsm} fit are centred and rotated or reflected to the minimum Kullback-Leibler
 positions, as in the computation of {cmd:e(Zmean)}, and {it:#} evenly spaced draws are drawn as small dots, coloured as the actors. The draws stay in memory until the next fit or {cmd:clear all}; if
-they are gone, or belong to another fit than the one in {cmd:e()}, {cmd:nwlsmplot} stops with an error. {opt clustermeans} and {opt circles} are the cluster means and the spherical-normal variance circles
+they are gone, or belong to another fit than the one in {cmd:e()}, {cmd:nwlsmplot} stops with an error. {opt clustermeans} and {opt circles} are the cluster means and the spherical-normal variance
+circles
 of the latent cluster model, as {cmd:plot.means} and {cmd:plot.vars} of latentnet's {cmd:plot.ergmm()}; the circle is the cluster in the plane of the two chosen dimensions.
-The cluster labels of the fit are those of {cmd:e(class)}, {cmd:e(cmeans)} and {cmd:e(lambda)}. {opt certainty} gives markers with a clearly assigned membership full colour and uncertain ones a pale colour.
+The cluster labels of the fit are those of {cmd:e(class)}, {cmd:e(cmeans)} and {cmd:e(lambda)}. {opt certainty} gives markers with a clearly assigned membership full colour and uncertain ones a pale
+colour.
 {p_end}
 
 {pstd}
-Not offered, compared with {cmd:plot.ergmm()}: pie charts of the membership probabilities (see {opt certainty}), density plots, plots of one latent dimension (jittered), 3-D plots, {cmd:Z.ref} and {cmd:zoom.on}.
+Not offered, compared with {cmd:plot.ergmm()}: pie charts of the membership probabilities (see {opt certainty}), density plots, plots of one latent dimension (jittered), 3-D plots, {cmd:Z.ref} and
+{cmd:zoom.on}.
 {p_end}
 
 
@@ -92,4 +101,4 @@ See {help nwlsm##plugin:compiled plugin and Mata library}, {help nwlsm##manual:m
 {psee}{help nwlsm}, {help nwplot}{p_end}
 
 {hline}
-{pstd}{it:nwlsm version 1.2.1, 8 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwlsm version 1.2.2, 8 December 2026}{p_end}{* nwversion}
