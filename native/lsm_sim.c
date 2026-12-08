@@ -60,6 +60,10 @@
 #endif
 
 #define LSM_PROTOCOL 9
+#define LSM_LOOPS_CAP 1 /* code 98: the plugin knows self-loop dyads (flag bit 8) */
+/* first column of the dyads of row i (undirected: the upper triangle, with the diagonal when the self-loops are observations) */
+#define DYAD_J0(g, i) ((g)->dir ? 0 : ((g)->loops ? (i) : (i) + 1))
+#define SKIP_DIAG(g, i, j) ((i) == (j) && !(g)->loops)
 #define HDR 20
 
 /* Threads (pthreads; _beginthreadex on Windows). Only the independent work items (chains, Kullback-Leibler blocks, MKL starts) use them. */
@@ -105,6 +109,7 @@ static void cond_broadcast(lsm_cond *c) { pthread_cond_broadcast(c); }
 typedef struct Pool Pool;
 typedef struct {
 	int n, dir, nc, K, d, flags, lt, G;
+	int loops; /* self-loop dyads (i, i) are observations (latentnet's networks with self-loops) */
 	int fam; /* 0 Bernoulli, 1 Poisson, 2 binomial, 3 normal */
 	double dscale, ddf, disp0, dispm; /* normal family: prior scale and df of the dispersion (variance), its start, its posterior mean (MKL fit) */
 	double *yv, *tr, *lcst; /* valued families: values, trials (binomial), per-dyad constant of the log likelihood */
@@ -331,7 +336,7 @@ static void state_rebuild(State *s) {
 	const Model *g = s->g; int n = g->n, i, j;
 	for (i = 0; i < n; i++) for (j = 0; j < n; j++) {
 		double l;
-		if (i == j) { s->lin[i * n + j] = 0; s->D[i * n + j] = 0; s->L[i * n + j] = 0; continue; }
+		if (i == j && !g->loops) { s->lin[i * n + j] = 0; s->D[i * n + j] = 0; s->L[i * n + j] = 0; continue; }
 		l = linpred(g, s->beta, (const double *const *)s->eff, i, j);
 		s->lin[i * n + j] = l;
 		s->D[i * n + j] = latt(g->lt, g->d, s->Z + i * g->d, s->Z + j * g->d);
@@ -340,21 +345,21 @@ static void state_rebuild(State *s) {
 }
 static double state_ll(const State *s) {
 	const Model *g = s->g; int n = g->n, i, j; double t = 0.0;
-	for (i = 0; i < n; i++) for (j = g->dir ? 0 : i + 1; j < n; j++) if (i != j) t += s->L[i * n + j];
+	for (i = 0; i < n; i++) for (j = DYAD_J0(g, i); j < n; j++) if (i != j || g->loops) t += s->L[i * n + j];
 	return t;
 }
 /* normal family: refresh the cached terms after a change of the dispersion; residual sum of squares and the number of counted dyads */
 static void state_relL(State *s) {
 	const Model *g = s->g; int n = g->n, i, j;
 	for (i = 0; i < n; i++) for (j = 0; j < n; j++) {
-		if (i == j || g->y[i * n + j] < 0) continue;
+		if (SKIP_DIAG(g, i, j) || g->y[i * n + j] < 0) continue;
 		s->L[i * n + j] = llf(g, s->disp, (size_t)i * n + j, s->lin[i * n + j] - s->D[i * n + j]);
 	}
 }
 static double state_ss(const State *s, double *cnt) {
 	const Model *g = s->g; int n = g->n, i, j; double t = 0.0, m = 0.0;
-	for (i = 0; i < n; i++) for (j = g->dir ? 0 : i + 1; j < n; j++) {
-		if (i == j || g->y[i * n + j] < 0) continue;
+	for (i = 0; i < n; i++) for (j = DYAD_J0(g, i); j < n; j++) {
+		if (SKIP_DIAG(g, i, j) || g->y[i * n + j] < 0) continue;
 		{ double r = g->yv[(size_t)i * n + j] - (s->lin[i * n + j] - s->D[i * n + j]); t += r * r; m += 1.0; }
 	}
 	*cnt = m;
@@ -373,11 +378,18 @@ static double actor_dll(State *s, int i, const double *znew) {
 		if (g->y[i * n + j] >= 0) { s->tmpL[j] = llf(g, s->disp, (size_t)i * n + j, s->lin[i * n + j] - dn); dll += s->tmpL[j] - s->L[i * n + j]; }
 		if (g->dir && g->y[j * n + i] >= 0) { s->tmpL2[j] = llf(g, s->disp, (size_t)j * n + i, s->lin[j * n + i] - dn); dll += s->tmpL2[j] - s->L[j * n + i]; }
 	}
+	/* the self-loop dyad of actor i: its latent term is the distance of i to itself (0), or minus the squared length of the position (inner product) */
+	if (g->loops && g->lt == 1) {
+		double dn = latt(g->lt, d, znew, znew);
+		s->tmpD[i] = dn; s->tmpL[i] = 0;
+		if (g->y[i * n + i] >= 0) { s->tmpL[i] = llf(g, s->disp, (size_t)i * n + i, s->lin[i * n + i] - dn); dll += s->tmpL[i] - s->L[i * n + i]; }
+	}
 	return dll;
 }
 static void actor_commit(State *s, int i, const double *znew) {
 	const Model *g = s->g; int n = g->n, d = g->d, j, k;
 	for (k = 0; k < d; k++) s->Z[i * d + k] = znew[k];
+	if (g->loops && g->lt == 1) { s->D[i * n + i] = s->tmpD[i]; if (g->y[i * n + i] >= 0) s->L[i * n + i] = s->tmpL[i]; }
 	for (j = 0; j < n; j++) {
 		if (j == i) continue;
 		s->D[i * n + j] = s->D[j * n + i] = s->tmpD[j];
@@ -391,7 +403,11 @@ static double eff_dll(State *s, int t, int i, double delta) {
 	const Model *g = s->g; int n = g->n, j; double dll = 0.0;
 	for (j = 0; j < n; j++) {
 		s->tmpL[j] = 0; s->tmpL2[j] = 0;
-		if (j == i) continue;
+		if (j == i) {
+			/* the self-loop dyad of actor i: the sender and the receiver effect enter once, the sociality effect at both ends */
+			if (g->loops && g->y[i * n + i] >= 0) { s->tmpL[i] = llf(g, s->disp, (size_t)i * n + i, s->lin[i * n + i] + (t == 2 ? 2.0 : 1.0) * delta - s->D[i * n + i]); dll += s->tmpL[i] - s->L[i * n + i]; }
+			continue;
+		}
 		if (t == 0 || t == 2) {
 			if (g->y[i * n + j] >= 0) { s->tmpL[j] = llf(g, s->disp, (size_t)i * n + j, s->lin[i * n + j] + delta - s->D[i * n + j]); dll += s->tmpL[j] - s->L[i * n + j]; }
 		}
@@ -403,6 +419,7 @@ static double eff_dll(State *s, int t, int i, double delta) {
 }
 static void eff_commit(State *s, int t, int i, double delta) {
 	const Model *g = s->g; int n = g->n, j;
+	if (g->loops) { s->lin[i * n + i] += (t == 2 ? 2.0 : 1.0) * delta; if (g->y[i * n + i] >= 0) s->L[i * n + i] = s->tmpL[i]; }
 	for (j = 0; j < n; j++) {
 		if (j == i) continue;
 		if (t == 0) { s->lin[i * n + j] += delta; s->L[i * n + j] = s->tmpL[j]; }
@@ -543,9 +560,9 @@ static void beta_blk(void *ctx, int b) {
 	int lo = (int)((long)b * n / J->nb), hi = (int)((long)(b + 1) * n / J->nb);
 	const double *xk = k > 0 ? g->x + (size_t)(k - 1) * n * n : NULL;
 	double dll = 0.0, delta = J->delta;
-	for (i = lo; i < hi; i++) for (j = g->dir ? 0 : i + 1; j < n; j++) {
+	for (i = lo; i < hi; i++) for (j = DYAD_J0(g, i); j < n; j++) {
 		size_t ij = (size_t)i * n + j;
-		if (i == j) continue;
+		if (SKIP_DIAG(g, i, j)) continue;
 		if (J->commit) {
 			double dv = delta * (xk ? xk[ij] : 1.0);
 			s->lin[ij] += dv;
@@ -585,9 +602,9 @@ static void mkl_blk(void *ctx, int b) {
 	int lo = (int)((long)b * n / J->nb), hi = (int)((long)(b + 1) * n / J->nb);
 	const double *Z = J->Z, *EY = J->EY; double *grad = J->grad ? J->pg + (size_t)b * J->P : NULL, f = 0.0;
 	if (grad) for (k = 0; k < J->P; k++) grad[k] = 0.0;
-	for (i = lo; i < hi; i++) for (j = g->dir ? 0 : i + 1; j < n; j++) {
+	for (i = lo; i < hi; i++) for (j = DYAD_J0(g, i); j < n; j++) {
 		double eta, lt, ge, dd;
-		if (i == j || g->y[i * n + j] < 0) continue;
+		if (SKIP_DIAG(g, i, j) || g->y[i * n + j] < 0) continue;
 		eta = linpred(g, J->beta, J->eff, i, j);
 		lt = latt(g->lt, d, Z + i * d, Z + j * d);
 		eta -= lt;
@@ -714,7 +731,7 @@ static int model_read(Model *g, long L) {
 	for (k = 0; k < HDR; k++) { ST_double v; SF_vdata(1, (ST_int)(k + 1), &v); h[k] = v; }
 	if ((int)h[0] != LSM_PROTOCOL) return 198;
 	n = (int)h[1]; g->n = n; g->dir = (int)h[2]; g->nc = (int)h[3]; g->d = (int)h[4]; g->K = g->nc + 1;
-	g->flags = (int)h[5]; g->lt = (int)h[6]; g->G = (int)h[7]; g->cscale = h[8]; g->cdf = h[9]; g->cmv = h[10]; g->calpha = h[11];
+	g->flags = (int)h[5]; g->loops = (g->flags >> 3) & 1; g->flags &= 7; g->lt = (int)h[6]; g->G = (int)h[7]; g->cscale = h[8]; g->cdf = h[9]; g->cmv = h[10]; g->calpha = h[11];
 	g->fam = (int)h[12]; g->dscale = h[13]; g->ddf = h[14]; g->disp0 = h[15]; g->dispm = h[15];
 	g->io_on = (int)h[16]; g->io_G = (int)h[17]; g->io_wt = (int)h[18]; g->io_p = (int)h[19];
 	for (t = 0; t < 3; t++) g->act[t] = (g->flags >> t) & 1;
@@ -766,7 +783,7 @@ static int model_read(Model *g, long L) {
 			for (k = 0; k < g->nc; k++) g->x[(size_t)k * n * n + j * n + i] = g->x[(size_t)k * n * n + i * n + j];
 		}
 	}
-	for (i = 0; i < n; i++) g->y[i * n + i] = -1;
+	if (!g->loops) for (i = 0; i < n; i++) g->y[i * n + i] = -1;
 	if (g->fam > 0) {
 		for (m = 0; m < (long)n * n; m++) {
 			double yy = g->yv[m], tt = g->tr[m];
@@ -968,7 +985,7 @@ static void chain_run(void *ctx, int idx) {
 				for (t = 0; t < 3; t++) memcpy(o->dE + (dr * 3 + t) * n, s.eff[t], sizeof(double) * n);
 				for (i = 0; i < n; i++) for (j = 0; j < n; j++) {
 					o->Dsum[i * n + j] += s.D[i * n + j];
-					if (i != j) o->EYsum[i * n + j] += meanf(&g, (size_t)i * n + j, s.lin[i * n + j] - s.D[i * n + j]);
+					if (i != j || g.loops) o->EYsum[i * n + j] += meanf(&g, (size_t)i * n + j, s.lin[i * n + j] - s.D[i * n + j]);
 				}
 			}
 		}
@@ -989,9 +1006,9 @@ static void kl_block(void *ctx, int b) {
 	for (dr = lo; dr < hi; dr++) {
 		double kl = 0.0; const double *Zd = J->dZ + dr * nd, *be = J->dBeta + dr * K, *ef[3];
 		for (t = 0; t < 3; t++) ef[t] = J->dE + (dr * 3 + t) * n;
-		for (i = 0; i < n; i++) for (j = g->dir ? 0 : i + 1; j < n; j++) {
+		for (i = 0; i < n; i++) for (j = DYAD_J0(g, i); j < n; j++) {
 			double eta;
-			if (i == j || g->y[i * n + j] < 0) continue;
+			if (SKIP_DIAG(g, i, j) || g->y[i * n + j] < 0) continue;
 			eta = linpred(g, be, ef, i, j) - latt(g->lt, d, Zd + i * d, Zd + j * d);
 			kl += klf(g, (size_t)i * n + j, eta, J->EY[i * n + j]);
 		}
@@ -1373,6 +1390,7 @@ STDLL stata_call(int argc, char *argv[]) {
 	tok = strtok(buf, " \t");
 	code = tok ? (int)atof(tok) : 0;
 	if (code == 99) { free(buf); SF_vstore(2, 1, (ST_double)LSM_PROTOCOL); return 0; }
+	if (code == 98) { free(buf); SF_vstore(2, 1, (ST_double)LSM_LOOPS_CAP); return 0; }
 	tok = strtok(NULL, " \t");
 	L = tok ? (long)atof(tok) : 0;
 	if (code == 30) { free(buf); return run_ame(L); }

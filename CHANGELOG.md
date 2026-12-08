@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+Closes the remaining gaps to latentnet's model terms and to ergm's dyad-independent terms. Uses the new plugin code for self-loop dyads (capability code 98; the protocol number stays 9, and a plugin that does not know self-loops is refused only when a loop option is used): the Linux and Windows plugins must be rebuilt by CI before a release.
+
+### Results that change
+
+None. Every call that worked gives the same results; the additions are options.
+
+### Added
+
+- **Self-loop dyads:** `loops`, `loopcov()`, `loopfactor()` and `loopdyads` (latentnet's `loops`, `loopcov`, `loopfactor`): the dyads (i, i) of a network with self-loops are observations in the sampler and the minimum Kullback-Leibler fit; with them `edgecov()`, `nodecov()`, `nodeocov()`, `nodeicov()`, `nodefactor()`, `nodeifactor()` and `nodeofactor()` have their values on the diagonal (latentnet's `latentcov`, `socialitycov`, `sendercov`, `receivercov`). Not available with them: `mle`, `influence()`, `estat gof | ppcheck | bic | waic | impute`, `nwlsmselect`. Native code (`DYAD_J0`, `SKIP_DIAG` in `lsm_sim.c`); tests `test_nwlsm_check_loops` (likelihood, one-actor and one-effect updates, gradient equal the direct computation, 90 random states) and `test_nwlsm_loops` (four fits against ergmm with self-loops).
+- **ergm terms:** `mm()`, `asymmetric`, `dyadcov()` for directed networks (three columns), `fixsender`, `fixreceiver`, `fixsociality` with `nodes()`; for two-mode networks `b1cov()`, `b2cov()`, `b1factor()`, `b2factor()`, `b1nodematch()`, `b1nodematchdiff()`, `b2nodematch()`, `b2nodematchdiff()`, `b1sociality`, `b2sociality`, and the node terms `nodecov()`, `nodefactor()`, `nodematch()`, `nodematchdiff()`, `absdiff()`, `absdiffcat()`, `diff()`, `smalldiff()` (refused before). The design matrices equal those of latentnet / ergm (`test_nwlsm_terms2`, 38 cases, tolerance 0); two fits against ergmm (`test_nwlsm_terms2_fit`); a two-mode fit recovers simulated coefficients (`test_nwlsm_terms2_twomode`; latentnet 2.12.0 cannot fit covariates of a two-mode network). `density` and `meandeg` are not options (they replace the intercept in latentnet).
+- Options with a digit in the name (`b1cov()` and the others) and `nodes()` are read from the rest of the options of the command.
+
 ## [1.2.2] - 2026-12-08
 
 ### Fixed

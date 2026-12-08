@@ -146,8 +146,9 @@ class LsmNat {
 
 void LsmNat::open()
 {
+	external __nwlsm_loops
 	string scalar p, fname, q
-	real scalar rc, ver
+	real scalar rc, ver, cap
 
 	isopen = 0
 	fname = LsmPluginFilename()
@@ -175,6 +176,18 @@ void LsmNat::open()
 		errprintf("{p 0 0 2}nwlsm: the installed plugin {bf:%s} does not match this version of nwlsm (or it cannot be loaded). Reinstall the package with {bf:net install nwlsm, replace}.{p_end}\n", fname)
 		exit(3495)
 	}
+	if (rows(__nwlsm_loops) == 1 & cols(__nwlsm_loops) == 1) {
+		if (__nwlsm_loops == 1) {
+			cap = .
+			rc = _stata("plugin call lsmnative v1 v2, " + q + "98 0" + q, 1)
+			if (rc == 0) cap = st_data(1, 2)
+			if (rc != 0 | cap != 1) {
+				close()
+				errprintf("{p 0 0 2}nwlsm: the installed plugin {bf:%s} does not know self-loop dyads (loops, loopcov(), loopfactor(), loopdyads). Install the current version of the package with {bf:net install nwlsm, replace}.{p_end}\n", fname)
+				exit(3495)
+			}
+		}
+	}
 }
 
 void LsmNat::close()
@@ -199,7 +212,8 @@ void LsmNat::append(real colvector v)
 void LsmNat::setup(real matrix y, real scalar directed, real matrix X, real scalar d, real rowvector prior,
 		real rowvector pvar, real rowvector b0, real matrix Z0, real rowvector flags, real matrix eprior, real matrix E0, real rowvector cl, | real rowvector fm, real matrix tr, real matrix io, real rowvector isv, real rowvector pm)
 {
-	real scalar n, nc, k, ion, p
+	external __nwlsm_loops
+	real scalar n, nc, k, ion, p, loops
 	real colvector blob, yb
 
 	n = rows(y)
@@ -219,7 +233,9 @@ void LsmNat::setup(real matrix y, real scalar directed, real matrix X, real scal
 		yb = vec(editmissing(y, 0)') \ vec((y :< .)')
 		if (fm[1] == 2) yb = yb \ vec(tr')
 	}
-	blob = (LSM_PROTOCOL_NEEDED() \ n \ directed \ nc \ d \ (flags[1] + 2 * flags[2] + 4 * flags[3]) \ flags[4] \ cl[1] \ cl[2] \ cl[3] \ cl[4] \ cl[5] \ fm[1] \ fm[2] \ fm[3] \ fm[4] \ ion \ (ion ? isv[1] : 0) \ (ion ? isv[2] : 0) \ p) \ prior' \ pvar' \ pm' \ b0' \ vec(Z0') \ vec(eprior') \ vec(E0) \ yb
+	loops = 0
+	if (rows(__nwlsm_loops) == 1 & cols(__nwlsm_loops) == 1 & !ion) loops = (__nwlsm_loops == 1)
+	blob = (LSM_PROTOCOL_NEEDED() \ n \ directed \ nc \ d \ (flags[1] + 2 * flags[2] + 4 * flags[3] + 8 * loops) \ flags[4] \ cl[1] \ cl[2] \ cl[3] \ cl[4] \ cl[5] \ fm[1] \ fm[2] \ fm[3] \ fm[4] \ ion \ (ion ? isv[1] : 0) \ (ion ? isv[2] : 0) \ p) \ prior' \ pvar' \ pm' \ b0' \ vec(Z0') \ vec(eprior') \ vec(E0) \ yb
 	if (nc > 0) {
 		for (k = 1; k <= nc; k++) blob = blob \ vec(editmissing(X[((k - 1) * n + 1)..(k * n), .], 0)')
 	}
@@ -835,7 +851,7 @@ void lsm_terms(string scalar kind, string scalar var, real scalar dir, string sc
 			if (kind == "nodefactor") B = v * J(1, n, 1) + J(n, 1, 1) * v'
 			else if (kind == "nodeofactor") B = v * J(1, n, 1)
 			else B = J(n, 1, 1) * v'
-			_diag(B, 0)
+			if (st_numscalar("__lsm_ld") != 1) _diag(B, 0)
 			__nwlsm_X = __nwlsm_X \ (dir ? B : lsm_sym(B))
 			nms = nms, (pfx + "_" + var + "_" + lsm_cleanname(lab[sel[k]]))
 		}
@@ -859,7 +875,7 @@ void lsm_terms(string scalar kind, string scalar var, real scalar dir, string sc
 		__nwlsm_X = __nwlsm_X \ (dir ? B : lsm_sym(B))
 		nms = nms, ("nodematch_" + var)
 	}
-	else if (kind == "nodemix") {
+	else if (kind == "nodemix" | kind == "mm") {
 		// ergm: cells (tail level, head level) over the selected levels, the first cell dropped; directed: head level outer, tail level inner;
 		// undirected: unordered pairs, the larger level outer. A given set of levels is used for both.
 		ndl = rows(sel)
@@ -873,7 +889,7 @@ void lsm_terms(string scalar kind, string scalar var, real scalar dir, string sc
 				if (!dir & l != l2) B = B + v2 * v'
 				_diag(B, 0)
 				__nwlsm_X = __nwlsm_X \ (dir ? B : lsm_sym(B))
-				nms = nms, ("mix_" + var + "_" + lsm_cleanname(lab[sel[l]]) + "_" + lsm_cleanname(lab[sel[l2]]))
+				nms = nms, (kind == "mm" ? "mm_" + var + "_" + lsm_cleanname(lab[sel[l]]) + "_" + var + "_" + lsm_cleanname(lab[sel[l2]]) + "_" : "mix_" + var + "_" + lsm_cleanname(lab[sel[l]]) + "_" + lsm_cleanname(lab[sel[l2]]))
 			}
 		}
 	}
@@ -923,6 +939,240 @@ void lsm_terms(string scalar kind, string scalar var, real scalar dir, string sc
 		nms = nms, ("attrcov_" + var)
 	}
 	st_local("__newnames", invtokens(nms))
+}
+
+// levels of the variable `var` over the observations in rows (their sorted distinct values): labels, numeric values (empty for a string variable), and for each row of
+// rows the position of its level
+void lsm_levsub(string scalar var, real colvector rg, string colvector lab, real colvector ul, real colvector idx)
+{
+	real colvector x
+	string colvector sx
+	real scalar k
+
+	idx = J(rows(rg), 1, .)
+	if (st_isstrvar(var)) {
+		sx = st_sdata(rg, var)
+		ul = J(0, 1, .)
+		lab = uniqrows(sx)
+		for (k = 1; k <= rows(sx); k++) idx[k] = selectindex(lab :== sx[k])[1]
+	}
+	else {
+		x = st_data(rg, var)
+		ul = uniqrows(x)
+		lab = lsm_numstr(ul)
+		for (k = 1; k <= rows(x); k++) idx[k] = selectindex(ul :== x[k])[1]
+	}
+}
+
+// the positions of the selected levels: keep() (positions), levels() (values) or, as ergm's default, all levels (all but the first when defdrop)
+real colvector lsm_levpick(string colvector lab, real colvector ul, string scalar var, string scalar levs, string scalar keep, real scalar defdrop, string scalar tname)
+{
+	string rowvector lt, kt
+	real colvector sel, lo
+	real scalar k, L, isstr
+
+	L = rows(lab)
+	isstr = (rows(ul) == 0)
+	lt = lsm_optfor(levs, var)
+	kt = lsm_optfor(keep, var)
+	if (cols(kt) > 0) {
+		sel = strtoreal(kt)'
+		if (any(sel :>= .) | any(sel :< 1) | any(sel :> L) | any(sel :!= floor(sel))) {
+			errprintf("keep(): the positions for {bf:%s} must be integers between 1 and %g (the number of levels)\n", var, L)
+			exit(198)
+		}
+		return(sel)
+	}
+	if (cols(lt) > 0) {
+		sel = J(cols(lt), 1, .)
+		for (k = 1; k <= cols(lt); k++) {
+			if (isstr) lo = selectindex(lab :== lt[k])
+			else lo = selectindex(abs(ul :- strtoreal(lt[k])) :< 1e-12)
+			if (length(lo) == 0) {
+				errprintf("levels(): {bf:%s} has no level %s\n", var, lt[k])
+				exit(198)
+			}
+			sel[k] = lo[1]
+		}
+		return(sel)
+	}
+	if (defdrop) return(L > 1 ? (2::L) : J(0, 1, .))
+	return(1::L)
+}
+
+// the actors named by nodes() (positions 1..m, as ergm's nodes argument), default all but the first
+real colvector lsm_nodelist(string scalar spec, real scalar m, string scalar tname)
+{
+	real colvector nd
+
+	if (strtrim(spec) == "") return(m > 1 ? (2::m) : J(0, 1, .))
+	nd = strtoreal(tokens(spec))'
+	if (any(nd :>= .) | any(nd :< 1) | any(nd :> m) | any(nd :!= floor(nd))) {
+		errprintf("%s: fixnodes() must list actors between 1 and %g\n", tname, m)
+		exit(198)
+	}
+	return(nd)
+}
+
+// More ergm terms. Appends the covariate matrices to __nwlsm_X and returns the names in the local __newnames.
+// kind: asymmetric, dyadcov_dir (aux: the matrix), fixsender, fixreceiver, fixsociality, b1cov, b2cov, b1factor, b2factor, b1nodematch, b1nodematchdiff, b2nodematch,
+// b2nodematchdiff, b1sociality, b2sociality; n1: actors of the first mode (two-mode kinds); aux: the matrix name (dyadcov_dir) or the actors of nodes() (the others).
+// The terms that read the ties (asymmetric, dyadcov for a directed network, b1nodematch, b2nodematch) take them from the network as latentnet does (ergmMPLE).
+void lsm_terms2(string scalar kind, string scalar var, real scalar dir, real scalar n1, string scalar levs, string scalar keep, string scalar aux)
+{
+	external __nwlsm_X, __nwlsm_y
+	real scalar n, n2, k, kk
+	real colvector rg, idx, ul, sel, nd, v, x
+	string colvector lab
+	string rowvector nms
+	real matrix Y, B, M, E, Xu, R, Mat, M1, Ui, Lo
+
+	n = st_nobs()
+	n2 = n - n1
+	nms = J(1, 0, "")
+	Y = (editmissing(__nwlsm_y, 0) :!= 0)
+	_diag(Y, 0)
+	if (kind == "asymmetric") {
+		B = 1 :- 2 :* Y'
+		_diag(B, 0)
+		__nwlsm_X = __nwlsm_X \ B
+		nms = "asymmetric"
+	}
+	else if (kind == "dyadcov_dir") {
+		// ergm: three columns, mutual, utri and ltri, with x the upper triangle of the matrix and r = the reverse tie
+		Mat = st_matrix(aux)
+		Xu = lsm_sym(Mat)
+		R = Y'
+		Ui = J(n, n, 1) - lowertriangle(J(n, n, 1))
+		Lo = lowertriangle(J(n, n, 1)) - I(n)
+		B = R :* Xu; _diag(B, 0)
+		__nwlsm_X = __nwlsm_X \ B
+		B = (Ui :* (-R) + Lo :* (1 :- R)) :* Xu; _diag(B, 0)
+		__nwlsm_X = __nwlsm_X \ B
+		B = (Ui :* (1 :- R) + Lo :* (-R)) :* Xu; _diag(B, 0)
+		__nwlsm_X = __nwlsm_X \ B
+		nms = ("dyadcov_" + aux + "_mutual", "dyadcov_" + aux + "_utri", "dyadcov_" + aux + "_ltri")
+	}
+	else if (kind == "loops") {
+		__nwlsm_X = __nwlsm_X \ I(n)
+		nms = "loops"
+	}
+	else if (kind == "loopcov") {
+		x = st_data(., var)
+		__nwlsm_X = __nwlsm_X \ diag(x)
+		nms = ("loopcov_" + var)
+	}
+	else if (kind == "loopfactor") {
+		rg = (1::n)
+		lsm_levsub(var, rg, lab, ul, idx)
+		sel = lsm_levpick(lab, ul, var, levs, keep, 1, kind)
+		for (k = 1; k <= rows(sel); k++) {
+			__nwlsm_X = __nwlsm_X \ diag(idx :== sel[k])
+			nms = nms, ("loopfactor_" + var + "_" + lsm_cleanname(lab[sel[k]]))
+		}
+	}
+	else if (kind == "fixsender" | kind == "fixreceiver" | kind == "fixsociality") {
+		nd = lsm_nodelist(aux, n, kind)
+		for (k = 1; k <= rows(nd); k++) {
+			v = J(n, 1, 0); v[nd[k]] = 1
+			if (kind == "fixsender") B = v * J(1, n, 1)
+			else if (kind == "fixreceiver") B = J(n, 1, 1) * v'
+			else B = v * J(1, n, 1) + J(n, 1, 1) * v'
+			_diag(B, 0)
+			__nwlsm_X = __nwlsm_X \ B
+			nms = nms, ((kind == "fixsender" ? "sender" : (kind == "fixreceiver" ? "receiver" : "sociality")) + strofreal(nd[k]))
+		}
+	}
+	else if (kind == "b1sociality" | kind == "b2sociality") {
+		nd = lsm_nodelist(aux, (kind == "b1sociality" ? n1 : n2), kind)
+		for (k = 1; k <= rows(nd); k++) {
+			if (kind == "b1sociality") {
+				v = J(n1, 1, 0); v[nd[k]] = 1
+				M = v * J(1, n2, 1)
+				nms = nms, ("b1sociality" + strofreal(nd[k]))
+			}
+			else {
+				v = J(n2, 1, 0); v[nd[k]] = 1
+				M = J(n1, 1, 1) * v'
+				nms = nms, ("b2sociality" + strofreal(n1 + nd[k]))
+			}
+			__nwlsm_X = __nwlsm_X \ lsm_bip_full(M, n1, 0)
+		}
+	}
+	else if (kind == "b1cov" | kind == "b2cov") {
+		if (kind == "b1cov") {
+			x = st_data((1::n1), var)
+			M = x * J(1, n2, 1)
+		}
+		else {
+			x = st_data(((n1 + 1)::n), var)
+			M = J(n1, 1, 1) * x'
+		}
+		__nwlsm_X = __nwlsm_X \ lsm_bip_full(M, n1, 0)
+		nms = (kind + "_" + var)
+	}
+	else if (kind == "b1factor" | kind == "b2factor") {
+		rg = (kind == "b1factor" ? (1::n1) : ((n1 + 1)::n))
+		lsm_levsub(var, rg, lab, ul, idx)
+		sel = lsm_levpick(lab, ul, var, levs, keep, 1, kind)
+		for (k = 1; k <= rows(sel); k++) {
+			v = (idx :== sel[k])
+			M = (kind == "b1factor" ? v * J(1, n2, 1) : J(n1, 1, 1) * v')
+			__nwlsm_X = __nwlsm_X \ lsm_bip_full(M, n1, 0)
+			nms = nms, (kind + "_" + var + "_" + lsm_cleanname(lab[sel[k]]))
+		}
+	}
+	else if (kind == "b1nodematch" | kind == "b1nodematchdiff" | kind == "b2nodematch" | kind == "b2nodematchdiff") {
+		rg = (substr(kind, 1, 2) == "b1" ? (1::n1) : ((n1 + 1)::n))
+		M1 = Y[1..n1, (n1 + 1)..n]
+		lsm_levsub(var, rg, lab, ul, idx)
+		sel = lsm_levpick(lab, ul, var, levs, keep, 0, kind)
+		if (strpos(kind, "diff")) {
+			for (k = 1; k <= rows(sel); k++) {
+				v = (idx :== sel[k])
+				E = v * v'
+				_diag(E, 0)
+				M = (substr(kind, 1, 2) == "b1" ? E * M1 : M1 * E)
+				__nwlsm_X = __nwlsm_X \ lsm_bip_full(M, n1, 0)
+				nms = nms, (substr(kind, 1, 11) + "_" + var + "_" + lsm_cleanname(lab[sel[k]]))
+			}
+		}
+		else {
+			E = J(rows(idx), rows(idx), 0)
+			for (k = 1; k <= rows(sel); k++) {
+				v = (idx :== sel[k])
+				E = E + v * v'
+			}
+			_diag(E, 0)
+			M = (substr(kind, 1, 2) == "b1" ? E * M1 : M1 * E)
+			__nwlsm_X = __nwlsm_X \ lsm_bip_full(M, n1, 0)
+			nms = (substr(kind, 1, 11) + "_" + var)
+		}
+	}
+	st_local("__newnames", invtokens(nms))
+}
+
+// self-loops: sets the diagonal of the covariate blocks to 0 except for those of edgecov(), nodecov(), nodeocov(), nodeicov(), nodefactor(), nodeifactor() and nodeofactor() (latentnet's
+// latentcov, socialitycov, sendercov and receivercov have values on the diagonal; the ergm terms that latentnet imports have 0). names: the names of the blocks (without _cons)
+void lsm_loopdiag(string scalar names)
+{
+	external __nwlsm_X
+	string rowvector nm, keepp
+	real scalar n, K, k, j, keepit
+	real matrix B
+
+	nm = tokens(names)
+	keepp = ("edgecov_", "nodecov_", "nodeocov_", "nodeicov_", "nodefactor_", "nodeifactor_", "nodeofactor_")
+	n = cols(__nwlsm_X)
+	K = rows(__nwlsm_X) / n
+	for (k = 1; k <= K; k++) {
+		keepit = 0
+		for (j = 1; j <= cols(keepp); j++) if (substr(nm[k], 1, strlen(keepp[j])) == keepp[j]) keepit = 1
+		if (keepit) continue
+		B = __nwlsm_X[((k - 1) * n + 1)..(k * n), .]
+		_diag(B, 0)
+		__nwlsm_X[((k - 1) * n + 1)..(k * n), .] = B
+	}
 }
 
 // the n x n matrix (n = n1 + n2) of a two-mode network B (n1 x n2): B between the modes (symmetric), fill within the modes and on the diagonal

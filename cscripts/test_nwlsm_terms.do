@@ -135,7 +135,8 @@ assert _rc == 198
 matrix BAD = J(2, 2, 1)
 capture nwlsm tn_dir, attrcov(fac BAD) `f'
 assert _rc == 198
-capture nwlsm tn_dir, dyadcov(mm) `f'
+* dyadcov() for a directed network (three columns) is available since the further terms of ergm (test_nwlsm_terms2)
+capture nwlsm tn_dir, dyadcov(nosuchmatrix) `f'
 assert _rc == 198
 capture nwlsm tn_und, smalldiff(num) `f'
 assert _rc == 198
