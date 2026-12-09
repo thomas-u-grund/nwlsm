@@ -67,3 +67,11 @@ The printed Geweke z of a row is the maximum |z| over the chains, so the old rul
 `LSM_PROTOCOL` (native/lsm_sim.c) and `LSM_PROTOCOL_NEEDED()` (unw_lsm.do) are 9 since 1.2.0: the blob has a block of the K prior means after the K prior variances, and the latent type 2 (squared distance) exists. The committed plugin binaries stay at protocol 8 until CI builds all platforms; with the committed mlib and a protocol 8 plugin every fit stops with "the installed plugin ... does not match". For local tests build the macOS plugin (`cd native && make macos`, `rm` the old file first, never commit it). Keep the committed binaries and the mlib consistent when releasing: plugins from CI first, then the mlib built with Stata 17.
 A one-line trap in `priorvar()`: a given variance is divided by the mean square of the covariate (latentnet's adjust.beta.var = TRUE), so `e(prior_beta)` shows a number different from the one typed unless `noadjustvar`; the intercept is never adjusted.
 `clusters()` above 6: `lsm_relabel()` uses the permutation enumeration up to 6 clusters (old results stay identical) and `lsm_assign()` above that; do not switch the small cases to the assignment algorithm (ties are broken differently and every old fit with clusters would change).
+
+## Mata: `uppertriangle(A, d)` sets the diagonal to d
+
+The second argument of `uppertriangle()` and `lowertriangle()` is the value put on the diagonal, not a flag. `uppertriangle(J(n, n, 1), 0)` has a zero diagonal. Code that must keep the diagonal (undirected self-loop dyads) needs `uppertriangle(J(n, n, 1), 1)`. A ternary `c ? 0 : I(n)` fails with conformability error 3200 (`0` is not a matrix); write `c ? J(n, n, 0) : I(n)`.
+
+## Self-loop dyads: how the pieces are wired
+
+`nwlsm` sets the external `__nwlsm_loops` before every fit (also `mle`); `LsmNat::setup`, `lsm_mle_eval`, `LsmMle` and `LsmWaic` read it (`lsm_hasloops()`). The plugin knows it through bit 8 of the flags and capability code 98. `density` and `meandeg` rescale the posterior summary of `_cons` after the fit (the prior scaling of latentnet is the same reparametrisation), so the draws saved by `savedraws()` and `e(covariates)` keep the name `_cons`.

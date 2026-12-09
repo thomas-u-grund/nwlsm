@@ -24,7 +24,7 @@ program nwlsm, eclass
 		INTerval(integer 10) SEED(string) PILOT(integer 4) PLEN(integer 500) RANDOMstart SAVEDraws(string) ///
 		SENDER RECEIVER SOCiality SENDERVar(real 1) SENDERDf(real 3) RECEIVERVar(real 1) RECEIVERDf(real 3) SOCIALITYVar(real 1) SOCIALITYDf(real 3) BILinear MKLStarts(integer -1) CHAins(integer 1) THReads(integer 0) CLUsters(integer 0) FAMily(string) TRIals(string) DISPVar(real 1) DISPDf(real 3) ///
 		INFluence(string) NEIghbors(integer 0) WEIght(string) OBVar(real 100) OSIGma(numlist min=2 max=2 >0) BETAVar(real 9) ZVar(real -1) ZDf(real -1) NODEFACTOR(string) NODEIFACTOR(string) NODEOFACTOR(string) NODEMATCHDIFF(string) NODEMIX(string) ABSDIFFCAT(string) ABSPOW(real 1) DIFF(string) DIFFDIR(string) DIFFSIGN(string) SMALLDIFF(string) SMALLCUTOFF(real -1) ATTRCOV(string) DYADCOV(string) HAMMING(string) LEVELS(string) KEEP(string) EUCLIDEAN2 PRIORMEAN(string) PRIORVAR(string) NOADJUSTVAR ZVARMUL(real -1) ZDFMUL(real -1) CLMEANVAR(real -1) CLMEANVARMUL(real -1) CLPK(real -1) CLPKMUL(real -1) MLE ///
-		MM(string) ASYMMETRIC FIXSENDER FIXRECEIVER FIXSOCIALITY LOOPS LOOPDYADS LOOPCOV(string) LOOPFACTOR(string) *]
+		MM(string) ASYMMETRIC FIXSENDER FIXRECEIVER FIXSOCIALITY LOOPS LOOPDYADS LOOPCOV(string) LOOPFACTOR(string) DENSITY MEANDEG *]
 	* the options of the terms of a two-mode network (b1cov(), b1factor(), b1sociality and the others) and nodes() have a digit in their name or would clash with
 	* the number of actors; Stata's syntax does not allow that, so they are taken from the rest of the options here
 	local __rest `"`options'"'
@@ -228,10 +228,28 @@ program nwlsm, eclass
 			di as error "{p 0 0 2}loops, loopcov(), loopfactor() and loopdyads are meaningless in a network without self-loops; {bf:`netname'} has none (declare them with {bf:nwset, selfloop}).{p_end}"
 			error 198
 		}
-		if `"`influence'"' != "" | "`mle'" != "" {
-			di as error "{p 0 0 2}self-loop dyads (loops, loopcov(), loopfactor(), loopdyads) are not available with influence() or mle.{p_end}"
+		if `"`influence'"' != "" {
+			di as error "{p 0 0 2}self-loop dyads (loops, loopcov(), loopfactor(), loopdyads) are not available with influence().{p_end}"
 			error 198
 		}
+	}
+	* density and meandeg (latentnet): the intercept in the units of ergm's density (edges / number of dyads) or meandeg (mean degree); the model is the one with the intercept, whose coefficient and standard errors are rescaled,
+	* and latentnet scales the prior of the coefficient the same way (variance 9 times the squared factor), so the posteriors agree
+	local __dscale 1
+	local __dname
+	if "`density'`meandeg'" != "" {
+		if "`density'" != "" & "`meandeg'" != "" {
+			di as error "density and meandeg replace the intercept; give one of them"
+			error 198
+		}
+		if `__loops' | "`mle'" != "" | `"`influence'"' != "" | `"`priormean'`priorvar'"' != "" {
+			di as error "{p 0 0 2}density and meandeg cannot be combined with self-loop dyads, mle, influence(), priormean() or priorvar().{p_end}"
+			error 198
+		}
+		local __dname = cond("`density'" != "", "density", "meandeg")
+		if `__bip' local __dscale = cond("`density'" != "", `__n1' * `__n2', `nodes' / 2)
+		else if "`directed'" == "true" local __dscale = cond("`density'" != "", `nodes' * (`nodes' - 1), `nodes')
+		else local __dscale = cond("`density'" != "", `nodes' * (`nodes' - 1) / 2, `nodes' / 2)
 	}
 	if "`valued'" == "true" & `__fam' == 0 {
 		mata: st_local("__valok", strofreal(`netobj'->get_arcs_count() == 0 | (`netobj'->get_maximum() <= 1 & `netobj'->get_minimum() >= 0 & `netobj'->get_arcs_sum() == `netobj'->get_arcs_count())))
@@ -820,14 +838,17 @@ program nwlsm, eclass
 			error 198
 		}
 		tempname MB MV MP MZ
+		mata: __nwlsm_loops = `__loops'
 		// quietly: the optimiser prints a message about its Hessian even for converged fits; an error is shown by running the call again
 		capture quietly mata: LsmMle(__nwlsm_y, `__dir', __nwlsm_X, `dim', `=("`randomstart'" != "")', `__seed', `__fam', __nwlsm_tr, `__lt')
 		local __rc = _rc
 		if `__rc' capture noisily mata: LsmMle(__nwlsm_y, `__dir', __nwlsm_X, `dim', `=("`randomstart'" != "")', `__seed', `__fam', __nwlsm_tr, `__lt')
 		mata: st_local("__ny", strofreal(sum((__nwlsm_y :< .) :* (J(`nodes', `nodes', 1) - I(`nodes')))))
+		mata: st_local("__nd", strofreal(`__loops' * sum(diagonal(__nwlsm_y) :< .)))
 		capture mata: mata drop __nwlsm_y __nwlsm_X __nwlsm_tr __nwlsm_pr
 		if `__rc' exit `__rc'
 		if !`__dir' local __ny = `__ny' / 2
+		local __ny = `__ny' + `__nd'
 		local __K : word count `__names'
 		mata: st_matrix("`MB'", __nwlsm_mle[1..`__K'])
 		mata: st_numscalar("__lsm_ll", __nwlsm_mle[`__K' + 1])
@@ -851,6 +872,7 @@ program nwlsm, eclass
 		ereturn matrix Z = `MZ'
 		ereturn matrix P = `MP'
 		ereturn local mle "yes"
+		if `__loops' ereturn local loops "yes"
 		ereturn local cmd "nwlsm"
 		ereturn local network "`netname'"
 		ereturn local directed = cond(`__dir', "directed", "undirected")
@@ -939,6 +961,17 @@ program nwlsm, eclass
 			local __eqs `__eqs' outcome
 		}
 	}
+	if "`__dname'" != "" {
+		tempname SC
+		matrix `SC' = I(rowsof(`V'))
+		matrix `SC'[1, 1] = `__dscale'
+		matrix `B' = `B' * `SC'
+		matrix `V' = `SC' * `V' * `SC'
+		forvalues __j = 1/5 {
+			matrix `T'[1, `__j'] = `T'[1, `__j'] * `__dscale'
+		}
+		local __allnames : subinstr local __allnames "_cons" "`__dname'"
+	}
 	matrix colnames `B' = `__allnames'
 	matrix rownames `V' = `__allnames'
 	matrix colnames `V' = `__allnames'
@@ -999,6 +1032,7 @@ program nwlsm, eclass
 	ereturn local start = cond("`randomstart'" != "", "random", cond(`__fam' == 0, "classical scaling of the geodesic distances", "classical scaling of the tie values"))
 	ereturn scalar N_nodes = `nodes'
 	if `__loops' ereturn local loops "yes"
+	if "`__dname'" != "" ereturn local intercept "`__dname'"
 	if `__bip' {
 		ereturn local twomode "yes"
 		ereturn scalar N_mode1 = `__n1'

@@ -22,6 +22,10 @@ program nwlsmselect, rclass
 		di as error "option influence() cannot be used with nwlsmselect"
 		exit 198
 	}
+	if regexm(`"`options'"', "(^|[ ,])(loops|loopdyads|loopcov\(|loopfactor\()") {
+		di as error "{p 0 0 2}nwlsmselect is not available for a model with self-loop dyads (loops, loopcov(), loopfactor(), loopdyads).{p_end}"
+		exit 198
+	}
 	if `cv' != 0 & (`cv' < 2 | `cv' > 50) {
 		di as error "cv() must be between 2 and 50 folds"
 		exit 198

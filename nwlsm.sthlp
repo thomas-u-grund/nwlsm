@@ -88,6 +88,7 @@ other mode; reads the ties of the network (ergm's {cmd:b1nodematch}, {cmd:b2node
 {synopt :{opt b1nodematchdiff(varlist)}, {opt b2nodematchdiff(varlist)}}the same with one column for each level (ergm's {cmd:diff = TRUE}){p_end}
 {synopt :{opt b1sociality}, {opt b2sociality}}two-mode networks: one column for each actor of the first (second) mode but the first (ergm's {cmd:b1sociality}, {cmd:b2sociality}); named
 with the number of the actor{p_end}
+{synopt :{opt density}, {opt meandeg}}replace the intercept by the coefficient of ergm's {cmd:density} (edges / number of dyads) or {cmd:meandeg} (mean degree){p_end}
 {synopt :{opt loops}}the network has self-loops: they are observations, with a column of their own (latentnet's {cmd:loops}); {opt loopcov(varlist)} and {opt loopfactor(varlist)} enter
 a numeric variable (a factor, without its
 first level) for the loops only ({cmd:loopcov}, {cmd:loopfactor}); {opt loopdyads} makes the loops observations without a column of their own{p_end}
@@ -167,9 +168,13 @@ an error, as in ergm. The terms can be combined; the columns are ordered by opti
 latentnet does.
 
 {pstd}
-{cmd:density} and {cmd:meandeg} are not options: with latentnet they take the place of the intercept, so the model is the one with {cmd:_cons}, and the coefficient of {cmd:density} is
-{cmd:_cons} divided
-by 1/(n(n-1)) (directed) or 2/(n(n-1)) (undirected), that of {cmd:meandeg} {cmd:_cons} divided by 2/n (undirected) or 1/n (directed). {opt nodemix()}, {opt mm()}, {opt attrcov()}, {opt dyadcov()},
+{opt density} and {opt meandeg} replace the intercept, as in latentnet: the coefficient is that of the column edges / (number of dyads) or of the mean degree, that is the intercept
+times n(n-1) (directed)
+or n(n-1)/2 (undirected), or times n (directed) or n/2 (undirected) for {opt meandeg}; the prior of the coefficient is scaled the same way (variance 9 times the squared factor), so the
+posterior is the one of
+latentnet. The coefficient is named {cmd:density} or {cmd:meandeg} in {cmd:e(b)}; {cmd:e(intercept)} holds the name. They cannot be combined with each other, with self-loop dyads,
+{opt mle}, {opt influence()},
+{opt priormean()} or {opt priorvar()}. {opt nodemix()}, {opt mm()}, {opt attrcov()}, {opt dyadcov()},
 {opt hamming()} and the fixed sender, receiver and sociality columns are not available for a two-mode network; {opt nodecov()}, {opt nodefactor()}, {opt nodematch()},
 {opt nodematchdiff()}, {opt absdiff()},
 {opt absdiffcat()}, {opt diff()} and {opt smalldiff()} are, with the actors of the first mode before those of the second. latentnet 2.12.0 cannot fit the covariates of a two-mode
@@ -185,7 +190,8 @@ must have been declared with self-loops. The log odds of a loop contain the inte
 the squared length of the position), and the random effects ({opt sociality} twice). The columns of {opt edgecov()}, {opt nodecov()}, {opt nodeocov()}, {opt nodeicov()},
 {opt nodefactor()}, {opt nodeifactor()}
 and {opt nodeofactor()} have their values on the diagonal (latentnet's {cmd:latentcov}, {cmd:socialitycov}, {cmd:sendercov} and {cmd:receivercov}); all other covariates are 0 there, as the ergm terms
-that latentnet imports. Not available with self-loop dyads: {opt mle}, {opt influence()}, {cmd:estat gof}, {cmd:estat ppcheck}, {cmd:estat bic}, {cmd:estat waic}, {cmd:estat impute} and
+that latentnet imports. With self-loop dyads {opt mle}, {cmd:estat waic} and {cmd:estat dic} use them too. Not available: {opt influence()}, {cmd:estat gof}, {cmd:estat ppcheck},
+{cmd:estat bic}, {cmd:estat impute}, {cmd:estat influence} and
 {cmd:nwlsmselect}.
 Without one of these options the diagonal is ignored.
 
@@ -274,7 +280,8 @@ normal family the dispersion is profiled out) in all families and in the bilinea
 network can be separated perfectly by the positions. It is a fast alternative to the posterior for large networks and a check of the Bayesian fit, not a replacement: the likelihood has many local
 optima and the positions are identified up to rotation, reflection and translation only. {opt mle} cannot be combined with {opt sender}, {opt receiver}, {opt sociality}, {opt clusters()} or
 {opt influence()}. After it only {cmd:estat positions}, {cmd:estat predict} and {cmd:estat impute} are available; {cmd:e(ll)}, {cmd:e(converged)}, {cmd:e(iterations)}, {cmd:e(Z)} and {cmd:e(P)} are
-returned.
+returned. With self-loop dyads the diagonal enters the likelihood ({cmd:estat impute} is not available then); the likelihood of the bilinear term with self-loops can have no maximum
+(positions that separate the ties), which {cmd:e(converged)} reports.
 
 {title:Model and priors}
 

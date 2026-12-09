@@ -4,7 +4,7 @@
 * (the bilinear term with self-loops is checked exactly in test_nwlsm_check_loops; ergmm did not finish that fit)
 *  e: directed, euclidean2: loops nodefactor(fac) euclidean2                      = euclidean2(d=2) + loops + socialitycov("fac")
 * Criterion as in test_nwlsm_terms_fit: the posterior mean of every coefficient and of the log likelihood (four chains of ours) within 4.5 combined standard errors of the mean of
-* the three latentnet chains. Then the guards (a network without self-loops, mle, influence(), estat gof) and the default (without a loop option the diagonal is ignored).
+* the three latentnet chains. Then the guards (a network without self-loops, influence(), estat gof and bic) and the default (without a loop option the diagonal is ignored).
 do cscripts/nwlsm_testlib.do
 capture program drop lsmt_mkloop
 program lsmt_mkloop
@@ -115,7 +115,7 @@ quietly nwlsm lp_d, nsample(20) burnin(20) pilot(1) plen(10) seed(1)
 assert e(N) == 36 * 35 & "`e(loops)'" == ""
 * guards
 local f "nsample(20) burnin(20) pilot(1) plen(10)"
-capture nwlsm lp_d, loops mle `f'
+capture nwlsm lp_d, loops influence(x) `f'
 assert _rc == 198
 capture nwlsm lp_d, loopcov(nosuch) `f'
 assert _rc == 111

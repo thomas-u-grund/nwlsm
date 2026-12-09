@@ -80,6 +80,7 @@ capture mata: mata drop cov2()
 capture mata: mata drop lsm_quantile()
 capture mata: mata drop LsmMle()
 capture mata: mata drop lsm_mle_eval()
+capture mata: mata drop lsm_hasloops()
 capture mata: mata drop lsm_impute()
 capture mata: mata drop LsmBicFit()
 capture mata: mata drop LsmBicG()
@@ -2557,9 +2558,10 @@ real rowvector LsmWaic(real scalar nsim)
 	external __nwlsm_beta, __nwlsm_Z, __nwlsm_E, __nwlsm_disp, __nwlsm_gY, __nwlsm_gX, __nwlsm_gT, __nwlsm_gm
 	real matrix y, X, tr, LL, off
 	real colvector idx, tot, ll1, mx, lse
-	real scalar n, nc, d, dir, fam, S, s, i, j, m, k, bil, eta, sg, dist, T, y0, dd, ns
+	real scalar lp, n, nc, d, dir, fam, S, s, i, j, m, k, bil, eta, sg, dist, T, y0, dd, ns
 	real rowvector act, bt, z, zj, rowoff
 
+	lp = lsm_hasloops()
 	y = __nwlsm_gY
 	X = __nwlsm_gX
 	tr = __nwlsm_gT
@@ -2576,7 +2578,7 @@ real rowvector LsmWaic(real scalar nsim)
 	// observed dyads
 	m = 0
 	for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
-		if (i == j | (!dir & j < i) | y[i, j] >= .) continue
+		if ((i == j & !lp) | (!dir & j < i) | y[i, j] >= .) continue
 		m++
 	}
 	LL = J(ns, m, .)
@@ -2584,7 +2586,7 @@ real rowvector LsmWaic(real scalar nsim)
 		bt = __nwlsm_beta[idx[s], .]
 		k = 0
 		for (i = 1; i <= n; i++) for (j = 1; j <= n; j++) {
-			if (i == j | (!dir & j < i) | y[i, j] >= .) continue
+			if ((i == j & !lp) | (!dir & j < i) | y[i, j] >= .) continue
 			k++
 			z = __nwlsm_Z[idx[s], ((i - 1) * d + 1)..(i * d)]
 			zj = __nwlsm_Z[idx[s], ((j - 1) * d + 1)..(j * d)]
@@ -2643,6 +2645,13 @@ real scalar lsm_impute(string scalar yname, string scalar pname, real scalar dir
 // maximum likelihood fit of the latent space model without priors: the coefficients and the positions that maximise the log likelihood of the observed dyads
 // (BFGS from the classical scaling start; normal family: the dispersion is profiled out). Returns (beta, loglik, dispersion, iterations, converged); the positions
 // (centred) in Z, the fitted expected values (n x n) in P.
+// 1 when the last fit treats the dyads (i, i) as observations (the external __nwlsm_loops that nwlsm sets before every fit)
+real scalar lsm_hasloops()
+{
+	external __nwlsm_loops
+	return(length(__nwlsm_loops) == 1 ? (__nwlsm_loops == 1) : 0)
+}
+
 void lsm_mle_eval(real scalar todo, real rowvector th, real matrix y0, real scalar dir, real matrix X, real scalar d, real scalar fam, real matrix T, real scalar bil, real scalar ll, real rowvector g, real matrix H)
 {
 	real scalar n, nc, K, k, i, j, m, s2
@@ -2669,8 +2678,8 @@ void lsm_mle_eval(real scalar todo, real rowvector th, real matrix y0, real scal
 		Dm = sqrt(rowsum(Z :^ 2) * J(1, n, 1) + J(n, 1, 1) * rowsum(Z :^ 2)' - 2 * Z * Z')
 		Eta = Eta - Dm
 	}
-	M = (y :< .) :* (J(n, n, 1) - I(n))
-	if (!dir) M = M :* (uppertriangle(J(n, n, 1), 0) - I(n))
+	M = (y :< .) :* (J(n, n, 1) - (lsm_hasloops() ? J(n, n, 0) : I(n)))
+	if (!dir) M = M :* (uppertriangle(J(n, n, 1), lsm_hasloops()) - (lsm_hasloops() ? J(n, n, 0) : I(n)))
 	m = sum(M)
 	y = editmissing(y, 0)
 	if (fam == 0) {
@@ -2761,8 +2770,8 @@ void LsmMle(real matrix y, real scalar dir, real matrix X, real scalar d, real s
 	if (bil == 1) Eta = Eta + Z * Z'
 	else if (bil == 2) Eta = Eta - (rowsum(Z :^ 2) * J(1, n, 1) + J(n, 1, 1) * rowsum(Z :^ 2)' - 2 * Z * Z')
 	else Eta = Eta - sqrt(rowsum(Z :^ 2) * J(1, n, 1) + J(n, 1, 1) * rowsum(Z :^ 2)' - 2 * Z * Z' + 1e-300 * (J(n, n, 1)))
-	M = (y :< .) :* (J(n, n, 1) - I(n))
-	if (!dir) M = M :* (uppertriangle(J(n, n, 1), 0) - I(n))
+	M = (y :< .) :* (J(n, n, 1) - (lsm_hasloops() ? J(n, n, 0) : I(n)))
+	if (!dir) M = M :* (uppertriangle(J(n, n, 1), lsm_hasloops()) - (lsm_hasloops() ? J(n, n, 0) : I(n)))
 	m = sum(M)
 	s2 = (fam == 3 ? sum(M :* (editmissing(y, 0) - Eta) :^ 2) / m : 0)
 	__nwlsm_mle = (thf[1..K], ll, s2, optimize_result_iterations(S), ok)
