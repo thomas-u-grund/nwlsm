@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.3.0] - 2026-12-09
 
 Closes the remaining gaps to latentnet's model terms and to ergm's dyad-independent terms. Uses the new plugin code for self-loop dyads (capability code 98; the protocol number stays 9, and a plugin that does not know self-loops is refused only when a loop option is used): the Linux and Windows plugins must be rebuilt by CI before a release.
 
