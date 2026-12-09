@@ -69,9 +69,31 @@ error{p_end}
 {cmd:sign.action}{p_end}
 {synopt :{opt smalldiff(varlist)}}numeric variables entered as 1 when |x_i - x_j| <= {opt smallcutoff(#)} (ergm's {cmd:smalldiff}){p_end}
 {synopt :{opt attrcov(var matrix ...)}}pairs of a node variable and a Stata matrix with one row and column for each of its levels: the entry of the levels of x_i and x_j (ergm's {cmd:attrcov}){p_end}
-{synopt :{opt dyadcov(matrix)}}undirected networks: a matrix entered by its upper triangle (ergm's {cmd:dyadcov}); {opt edgecov()} takes any matrix{p_end}
+{synopt :{opt dyadcov(matrix)}}a matrix entered by its upper triangle (ergm's {cmd:dyadcov}); for a directed network three columns (mutual, utri, ltri) that read the reverse tie of the network;
+{opt edgecov()} takes any matrix{p_end}
 {synopt :{opt hamming(network)}}a reference network: +1 for a dyad without a tie in it, -1 for a dyad with a tie (ergm's {cmd:hamming}){p_end}
-{synopt :{opt levels(spec)}, {opt keep(spec)}}levels of the factor terms, {it:var}{cmd::} {it:l1 l2 ...} (several variables separated by {cmd:|}): {opt levels()} the values of the levels, {opt keep()}
+{synopt :{opt mm(varlist)}}the cells of the mixing matrix, as {opt nodemix()} without its first cell, named {cmd:mm_}{it:var}{cmd:_}{it:l1}{cmd:_}{it:var}{cmd:_}{it:l2}{cmd:_} (ergm's
+{cmd:mm}); no {opt levels()}{p_end}
+{synopt :{opt asymmetric}}directed networks: 1 - 2 y_ji, which reads the reverse tie of the network (ergm's {cmd:asymmetric}; ergm treats it as dyad dependent, so the likelihood is a
+pseudolikelihood){p_end}
+{synopt :{opt fixsender}, {opt fixreceiver}}directed networks: one column for each actor but the first, 1 for the dyads that the actor sends (receives) (ergm's {cmd:sender},
+{cmd:receiver}); named {cmd:sender2} ...{p_end}
+{synopt :{opt fixsociality}}undirected networks: one column for each actor but the first, 1 for the dyads of the actor (ergm's {cmd:sociality}); named {cmd:sociality2} ...{p_end}
+{synopt :{opt nodes(numlist)}}the actors of {opt fixsender}, {opt fixreceiver}, {opt fixsociality}, {opt b1sociality} and {opt b2sociality} (ergm's {cmd:nodes}); default all but the first{p_end}
+{synopt :{opt b1cov(varlist)}, {opt b2cov(varlist)}}two-mode networks: the value of the actor of the first (second) mode (ergm's {cmd:b1cov}, {cmd:b2cov}){p_end}
+{synopt :{opt b1factor(varlist)}, {opt b2factor(varlist)}}two-mode networks: one column for each level of the variable in the first (second) mode but the first, 1(x = l)
+({opt levels()}, {opt keep()} as for {opt nodefactor()}){p_end}
+{synopt :{opt b1nodematch(varlist)}, {opt b2nodematch(varlist)}}two-mode networks: the number of other actors of the same mode with the same value that are tied to the same actor of the
+other mode; reads the ties of the network (ergm's {cmd:b1nodematch}, {cmd:b2nodematch}; a pseudolikelihood); {opt levels()}, {opt keep()} restrict the levels{p_end}
+{synopt :{opt b1nodematchdiff(varlist)}, {opt b2nodematchdiff(varlist)}}the same with one column for each level (ergm's {cmd:diff = TRUE}){p_end}
+{synopt :{opt b1sociality}, {opt b2sociality}}two-mode networks: one column for each actor of the first (second) mode but the first (ergm's {cmd:b1sociality}, {cmd:b2sociality}); named
+with the number of the actor{p_end}
+{synopt :{opt density}, {opt meandeg}}replace the intercept by the coefficient of ergm's {cmd:density} (edges / number of dyads) or {cmd:meandeg} (mean degree){p_end}
+{synopt :{opt loops}}the network has self-loops: they are observations, with a column of their own (latentnet's {cmd:loops}); {opt loopcov(varlist)} and {opt loopfactor(varlist)} enter
+a numeric variable (a factor, without its
+first level) for the loops only ({cmd:loopcov}, {cmd:loopfactor}); {opt loopdyads} makes the loops observations without a column of their own{p_end}
+{synopt :{opt levels(spec)}, {opt keep(spec)}}levels of the factor terms, {it:var}{cmd::} {it:l1 l2 ...} (several variables separated by {cmd:|}): {opt levels()} the values of the
+levels, {opt keep()}
 their positions among the sorted levels (ergm's {cmd:levels} given as numbers); for {opt nodefactor()}, {opt nodeifactor()}, {opt nodeofactor()}, {opt nodematchdiff()}, {opt nodemix()} and
 {opt absdiffcat()} they replace the default levels, for {opt nodematch()} they restrict it to ties between actors of the same listed level{p_end}
 {synopt :{opt sender}}random sender effect for every actor (directed networks){p_end}
@@ -97,7 +119,8 @@ their positions among the sorted levels (ergm's {cmd:levels} given as numbers); 
 {synopt :{opt plen(#)}}sweeps in each tuning run; default {cmd:500}{p_end}
 {synopt :{opt mklstarts(#)}}number of starting points of the minimum Kullback-Leibler fit; default {cmd:4} with {opt sender}, {opt receiver} or {opt sociality}, otherwise {cmd:1}{p_end}
 {synopt :{opt chai:ns(#)}}number of independent chains, run in parallel and pooled; default {cmd:1}{p_end}
-{synopt :{opt thr:eads(#)}}number of threads; default {cmd:threads(0)}: 4 threads for one chain, 2 per chain for several chains, at most one per processor core; the result does not depend on it{p_end}
+{synopt :{opt thr:eads(#)}}number of threads; default {cmd:threads(0)}: 4 threads for one chain, 2 per chain for several chains, at most one per processor core; the result does not
+depend on it{p_end}
 {synopt :{opt seed(#)}}random-number seed (default: drawn from Stata's generator, so {cmd:set seed} makes a fit reproducible){p_end}
 {synopt :{opt randoms:tart}}random start positions instead of classical scaling{p_end}
 {synopt :{opt savedraws(filename)}}save the draws of the coefficients, the log likelihood and the variances to a Stata data set{p_end}
@@ -145,9 +168,32 @@ an error, as in ergm. The terms can be combined; the columns are ordered by opti
 latentnet does.
 
 {pstd}
-Not offered: {cmd:density} and {cmd:meandeg} (collinear with the intercept), {cmd:asymmetric} (not dyad independent), {cmd:dyadcov} for a directed network (its three columns depend on the reverse
-tie; use {opt edgecov()}), the
-two-mode terms ({cmd:b1cov}, {cmd:b1factor} and the others), the fixed {cmd:sender}, {cmd:receiver} and {cmd:sociality} columns of ergm, and self-loop terms.
+{opt density} and {opt meandeg} replace the intercept, as in latentnet: the coefficient is that of the column edges / (number of dyads) or of the mean degree, that is the intercept
+times n(n-1) (directed)
+or n(n-1)/2 (undirected), or times n (directed) or n/2 (undirected) for {opt meandeg}; the prior of the coefficient is scaled the same way (variance 9 times the squared factor), so the
+posterior is the one of
+latentnet. The coefficient is named {cmd:density} or {cmd:meandeg} in {cmd:e(b)}; {cmd:e(intercept)} holds the name. They cannot be combined with each other, with self-loop dyads,
+{opt mle}, {opt influence()},
+{opt priormean()} or {opt priorvar()}. {opt nodemix()}, {opt mm()}, {opt attrcov()}, {opt dyadcov()},
+{opt hamming()} and the fixed sender, receiver and sociality columns are not available for a two-mode network; {opt nodecov()}, {opt nodefactor()}, {opt nodematch()},
+{opt nodematchdiff()}, {opt absdiff()},
+{opt absdiffcat()}, {opt diff()} and {opt smalldiff()} are, with the actors of the first mode before those of the second. latentnet 2.12.0 cannot fit the covariates of a two-mode
+network (it corrupts them);
+the columns here are those of ergm.
+
+{title:Self-loops}
+
+{pstd}
+With {opt loops}, {opt loopcov()}, {opt loopfactor()} or {opt loopdyads} the dyads (i, i) are observations (in an undirected network each actor once), as in latentnet for a network with
+self-loops; the network
+must have been declared with self-loops. The log odds of a loop contain the intercept, the covariates (the latent term is 0 for the distance and the squared distance; for the bilinear term it is
+the squared length of the position), and the random effects ({opt sociality} twice). The columns of {opt edgecov()}, {opt nodecov()}, {opt nodeocov()}, {opt nodeicov()},
+{opt nodefactor()}, {opt nodeifactor()}
+and {opt nodeofactor()} have their values on the diagonal (latentnet's {cmd:latentcov}, {cmd:socialitycov}, {cmd:sendercov} and {cmd:receivercov}); all other covariates are 0 there, as the ergm terms
+that latentnet imports. With self-loop dyads {opt mle}, {cmd:estat waic} and {cmd:estat dic} use them too. Not available: {opt influence()}, {cmd:estat gof}, {cmd:estat ppcheck},
+{cmd:estat bic}, {cmd:estat impute}, {cmd:estat influence} and
+{cmd:nwlsmselect}.
+Without one of these options the diagonal is ignored.
 
 {title:Latent space model for social influence}
 
@@ -163,7 +209,8 @@ y_k = b_0 + b_1 y_(t-1),k + b_2 x_k2 + ... + b_influence m_k + e_k,   e_k ~ N(0,
 
 {pstd}
 where m_k is the weighted mean of the lagged outcomes of the other actors, and the weights depend on the distances between the latent positions: w_kj is proportional to f(|z_k - z_j|) over
-the {opt neighbors()} actors that are nearest to {it:k} in the latent space (all other actors by default) and sum to 1 for each {it:k}; f(d) = 1/d with {cmd:weight(invdist)} (the weights of the paper)
+the {opt neighbors()} actors that are nearest to {it:k} in the latent space (all other actors by default) and sum to 1 for each {it:k}; f(d) = 1/d with {cmd:weight(invdist)} (the
+weights of the paper)
 or exp(-d) with {cmd:weight(expdist)}.
 Actors who are close in the latent space, in practice those with many ties to {it:k} or to the same others, are therefore most influential for {it:k}; ties to {it:k} are not needed to influence
 {it:k}.
@@ -183,7 +230,8 @@ Differences from Sweet and Adhikari (2020). The intercept of the tie model is es
 positions here is that of latentnet, whose scale grows with the number of actors).
 The variance of the positions has the latentnet prior instead of an inverse gamma. The outcome coefficients and the error variance are updated by Gibbs steps (the same posterior as random-walk
 steps). The default prior of the error variance is inverse gamma(0.01, 0.01), weaker than the paper's.
-Covariates of the ties are allowed, the paper uses none. One network and one outcome wave are modelled; the hierarchical version for several networks with random coefficients and the paper's indicator
+Covariates of the ties are allowed, the paper uses none. One network and one outcome wave are modelled; the hierarchical version for several networks with random coefficients and the
+paper's indicator
 that makes actors without close neighbours immune to influence are not implemented.
 The positions reported ({cmd:e(Z)}) are the minimum Kullback-Leibler positions of the tie model, as for the other models. Influence needs variation in the lagged outcome among the actors who are
 weighted: with all other actors as neighbours the weighted means are nearly constant
@@ -216,7 +264,8 @@ The network must carry its values: a network created with {cmd:nwset ..., valued
 used as they are: a dyad without a tie has the value 0 (a missing dyad is left out of the likelihood). Sender, receiver and sociality effects, covariates, clusters, the bilinear term, chains and
 threads work as in the binary model.
 The priors of the coefficients, the positions and the random effects are those of the binary model. Starting values: the positions from classical scaling of a dissimilarity made from the values, the
-coefficients from a generalised linear model of the family given those distances. The variance of the normal family is sampled by a Gibbs step and kept as the last row of {cmd:e(vsummary)} (and as the
+coefficients from a generalised linear model of the family given those distances. The variance of the normal family is sampled by a Gibbs step and kept as the last row of
+{cmd:e(vsummary)} (and as the
 variable {cmd:dispersion} of {opt savedraws()}).
 The minimum Kullback-Leibler fit uses the family's log likelihood of the posterior mean expected values; for the normal family that objective is scaled by the posterior mean of the dispersion. With a
 valued family {cmd:e(P)} is the matrix of the posterior mean expected values E(y_ij) (the tie probabilities for the binary model; m_ij times the probability for the binomial family).
@@ -231,7 +280,8 @@ normal family the dispersion is profiled out) in all families and in the bilinea
 network can be separated perfectly by the positions. It is a fast alternative to the posterior for large networks and a check of the Bayesian fit, not a replacement: the likelihood has many local
 optima and the positions are identified up to rotation, reflection and translation only. {opt mle} cannot be combined with {opt sender}, {opt receiver}, {opt sociality}, {opt clusters()} or
 {opt influence()}. After it only {cmd:estat positions}, {cmd:estat predict} and {cmd:estat impute} are available; {cmd:e(ll)}, {cmd:e(converged)}, {cmd:e(iterations)}, {cmd:e(Z)} and {cmd:e(P)} are
-returned.
+returned. With self-loop dyads the diagonal enters the likelihood ({cmd:estat impute} is not available then); the likelihood of the bilinear term with self-loops can have no maximum
+(positions that separate the ties), which {cmd:e(converged)} reports.
 
 {title:Model and priors}
 
@@ -294,7 +344,8 @@ the cluster means follows a given scale of the cluster variances (2 x scale x G^
 every draw; they are corrected by
 permuting the labels of each draw to agree as well as possible with the posterior membership probabilities (first those of the draw that started the minimum Kullback-Leibler fit, then three rounds
 with the probabilities found so far).
-The result: {cmd:e(Q)} (posterior probability that an actor belongs to a cluster), {cmd:e(class)} (the most probable cluster of each actor), {cmd:e(cmeans)} (posterior mean cluster centres, aligned to
+The result: {cmd:e(Q)} (posterior probability that an actor belongs to a cluster), {cmd:e(class)} (the most probable cluster of each actor), {cmd:e(cmeans)} (posterior mean cluster
+centres, aligned to
 the
 minimum Kullback-Leibler positions), {cmd:e(lambda)} (mixing proportions: mean and sd) and one variance for each cluster in {cmd:e(vsummary)}. The classification and the centres are label-corrected
 and aligned
@@ -312,7 +363,8 @@ With {opt generate()} the coordinates go into the variables {it:stub}1, {it:stub
 {cmd:estat mcmcdiag} [{cmd:, nolist graph name(}{it:name}{cmd:)}] shows, for the coefficients, the log likelihood and the variance parameters, the posterior mean and standard deviation, the effective
 sample size
 (initial monotone positive sequence estimator of Geyer), the Geweke z-score and, with several chains, the Gelman-Rubin statistic, and returns them in {cmd:r(diag)}.
-The Geweke z is computed as {cmd:geweke.diag()} of the R package coda does (frac1 = 0.1, frac2 = 0.5), for every parameter and chain: z = (mean1 - mean2) / sqrt(s1/n1 + s2/n2) for the first 10 percent
+The Geweke z is computed as {cmd:geweke.diag()} of the R package coda does (frac1 = 0.1, frac2 = 0.5), for every parameter and chain: z = (mean1 - mean2) / sqrt(s1/n1 + s2/n2) for the
+first 10 percent
 and the last 50 percent of the draws of the chain, where s1 and s2 are the spectral densities at frequency zero of the two parts, each estimated as {cmd:spectrum0.ar()} does (an autoregression fitted
 by the Yule-Walker equations with the order chosen by the AIC up to 10 log10(n), s = innovation variance / (1 - sum of the autoregressive coefficients)^2).
 The table shows, for each row, the z of largest size over the chains (the z itself with one chain); with 2 to 8 chains a second table shows the z of every chain, as R prints it.
@@ -331,12 +383,14 @@ memory. With {opt graph} the trace plots of all these quantities are drawn (one 
 {it:stub}_class and {it:stub}_p1, {it:stub}_p2, ... are added to a data set with one observation per actor.
 
 {phang}
-{cmd:estat predict} [{cmd:, generate(}{it:netname}{cmd:) replace}] returns the posterior mean tie probabilities in {cmd:r(P)} and, with {opt generate()}, stores them as a valued network of the family.
+{cmd:estat predict} [{cmd:, generate(}{it:netname}{cmd:) replace}] returns the posterior mean tie probabilities in {cmd:r(P)} and, with {opt generate()}, stores them as a valued network
+of the family.
 
 {phang}
 {cmd:estat gof} [{cmd:, nsim(}{it:#}{cmd:) seed(}{it:#}{cmd:) gof(}{it:terms}{cmd:) plot maxdeg(}{it:#}{cmd:) maxdist(}{it:#}{cmd:) name(}{it:name}{cmd:) threads(}{it:#}{cmd:) cutoff(}{it:#}{cmd:)}]
 is the goodness of fit of latentnet's {cmd:gof()}: one network is simulated from the model at each of {opt nsim()}
-(default 100) posterior draws, taken evenly spaced from the stored draws, and statistics of the observed network are compared with their distribution over the simulated networks. {opt gof()} lists the
+(default 100) posterior draws, taken evenly spaced from the stored draws, and statistics of the observed network are compared with their distribution over the simulated networks.
+{opt gof()} lists the
 statistics:
 {cmd:degree} (undirected), {cmd:idegree} and {cmd:odegree} (directed), {cmd:espartners} (edgewise shared partners; for directed networks the outgoing two-paths i-k-j), {cmd:dspartners} (dyadwise
 shared partners), {cmd:distance} (geodesic distances, the last cell is unreachable pairs),
@@ -350,7 +404,8 @@ families; the observed and the simulated networks are cut in the same way. After
 to {cmd:model} and {cmd:values}. {cmd:r(cutoff)} holds the cutoff.
 For each cell the table shows the observed count, the minimum, mean and maximum over the simulated networks and the Monte Carlo p-value 2 min(P(simulated <= observed), P(simulated >= observed)), at
 most 1, as in latentnet.
-With {opt plot} the shares of the observed and the simulated networks are drawn in box plots (the observed network as a red line). The tables are returned in {cmd:r(gof_degree)}, {cmd:r(gof_distance)}
+With {opt plot} the shares of the observed and the simulated networks are drawn in box plots (the observed network as a red line). The tables are returned in {cmd:r(gof_degree)},
+{cmd:r(gof_distance)}
 and so on. Missing dyads of the observed network count as no tie.
 Deviation from latentnet: its {cmd:simulate()} draws an undirected network by drawing every ordered pair and keeping a tie if either draw is a tie, so that its simulated undirected networks are too
 dense and its undirected {cmd:gof()} is biased;
@@ -358,7 +413,8 @@ dense and its undirected {cmd:gof()} is biased;
 
 {phang}
 {cmd:estat waic} [{cmd:, nsim(}{it:#}{cmd:)}] (also {cmd:estat dic}) gives the WAIC of Gelman, Hwang and Vehtari (2014) and the DIC from the posterior draws ({opt nsim()} draws, default 200, evenly
-spaced; all families, not after {cmd:influence()}). The log pointwise predictive density {cmd:lppd} and the effective number of parameters {cmd:p_waic} (the posterior variance of the log likelihood of
+spaced; all families, not after {cmd:influence()}). The log pointwise predictive density {cmd:lppd} and the effective number of parameters {cmd:p_waic} (the posterior variance of the
+log likelihood of
 each observed dyad, summed) give WAIC = -2 (lppd - p_waic). The DIC is the mean deviance plus {cmd:p_dic}, the variance of the deviance over the draws divided by two (Gelman et al. 2004); it needs no
 posterior mean positions, which are not defined for latent positions. Smaller is better; both compare models fitted to the same network. latentnet has no counterpart.
 
@@ -390,7 +446,8 @@ of each fit and lists the fits ranked by BIC ({help nwlsmselect}).
 {cmd:estat ppcheck} [{cmd:, groups(}{it:#}{cmd:) graph name(}{it:name}{cmd:) nolist}] is a posterior predictive check of the tie probabilities: the dyads are sorted by their posterior mean predicted
 probability (expected value) and cut into {opt groups()} (default 10) groups of about equal size; the table compares the mean prediction with the observed mean
 in every group. Below it: for binary networks the Brier score, the area under the ROC curve and the mean log loss; for valued networks the root mean squared error, the correlation and the mean
-absolute error of the posterior mean expected values with the observed values. {opt graph} draws the calibration plot. Returned in {cmd:r(groups)}, {cmd:r(score)}, {cmd:r(auc_or_corr)} and {cmd:r(N)}.
+absolute error of the posterior mean expected values with the observed values. {opt graph} draws the calibration plot. Returned in {cmd:r(groups)}, {cmd:r(score)}, {cmd:r(auc_or_corr)}
+and {cmd:r(N)}.
 
 {phang}
 {cmd:estat influence} [{cmd:, top(}{it:#}{cmd:) predict(}{it:var}{cmd:) exposure(}{it:var}{cmd:) exerted(}{it:var}{cmd:) graph name(}{it:name}{cmd:) nolist}] (after {opt influence()}) shows the
@@ -565,7 +622,8 @@ library does not load either, use {cmd:nwinstall, buildmata(all)}. The build cle
 {title:Manual}
 
 {pstd}
-A user manual (PDF in the {cmd:manual} folder of the package source) is archived at Zenodo, {browse "https://doi.org/10.5281/zenodo.24398243":doi:10.5281/zenodo.24398243}, all versions. Please cite it
+A user manual (PDF in the {cmd:manual} folder of the package source) is archived at Zenodo, {browse "https://doi.org/10.5281/zenodo.24398243":doi:10.5281/zenodo.24398243}, all versions.
+Please cite it
 by that address and report the package version printed by {cmd:nwlsm version}.
 {p_end}
 

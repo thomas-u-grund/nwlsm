@@ -24,6 +24,8 @@ CASES = {
          "nwlsm w1, clmeanvar(3) clpk(2) clmeanvarmul(2) clpkmul(1) clusters(8)"),
         ("prior options", ['call main.cb_net.setvalue "w1"', 'call pri.ed_bv.setvalue "4"', 'call pri.ed_pm.setvalue "x 1.5"', 'call pri.ed_pv.setvalue "x 0.5"', "call pri.cx_nav.seton", 'call pri.ed_zv.setvalue "2"', 'call pri.ed_zd.setvalue "5"', 'call pri.ed_zvm.setvalue "1"', 'call pri.ed_zdm.setvalue "2"'],
          "nwlsm w1, betavar(4) priormean(x 1.5) priorvar(x 0.5) noadjustvar zvar(2) zdf(5) zvarmul(1) zdfmul(2)"),
+        ("further terms", ['call main.cb_net.setvalue "w1"', "call extra.cx_asy.seton", "call extra.cx_fs.seton", "call extra.cx_den.seton", "call extra.cx_lp.seton", 'call extra.vl_mm.setvalue "g"', 'call extra.vl_lc.setvalue "a"', 'call extra.vl_b1c.setvalue "a"', 'call extra.ed_nds.setvalue "2 3"'],
+         "nwlsm w1, asymmetric fixsender density loops mm(g) loopcov(a) b1cov(a) nodes(2 3)"),
         ("mle", ['call main.cb_net.setvalue "w1"', "call pri.cx_mle.seton"], "nwlsm w1, mle"),
         ("factor terms", ['call main.cb_net.setvalue "w1"', 'call terms.vl_nf.setvalue "g"', 'call terms.vl_nif.setvalue "g"', 'call terms.vl_nof.setvalue "g"', 'call terms.vl_nmd.setvalue "g"', 'call terms.vl_nmx.setvalue "g"', 'call terms.vl_adc.setvalue "a"', 'call terms.ed_lv.setvalue "g: 1 2"', 'call terms.ed_kp.setvalue "g: 1"'],
          "nwlsm w1, nodefactor(g) nodeifactor(g) nodeofactor(g) nodematchdiff(g) nodemix(g) absdiffcat(a) levels(g: 1 2) keep(g: 1)"),

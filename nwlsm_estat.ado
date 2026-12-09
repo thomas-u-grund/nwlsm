@@ -12,6 +12,10 @@ program nwlsm_estat, rclass
 		di as error "{p 0 0 2}estat `subcmd' needs the posterior sample; it is not available after mle.{p_end}"
 		exit 198
 	}
+	if "`e(loops)'" == "yes" & inlist("`subcmd'", "gof", "ppcheck", "bic", "impute", "influence") {
+		di as error "{p 0 0 2}estat `subcmd' is not available after a fit with self-loop dyads (loops, loopcov(), loopfactor(), loopdyads); the sampler, the positions, the diagnostics and estat predict are.{p_end}"
+		exit 198
+	}
 	if "`e(twomode)'" == "yes" & inlist("`subcmd'", "gof", "ppcheck") {
 		di as error "{p 0 0 2}estat `subcmd' is not available after a fit to a two-mode network (the simulation would also draw the dyads within a mode).{p_end}"
 		exit 198

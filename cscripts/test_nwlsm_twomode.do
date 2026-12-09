@@ -33,7 +33,7 @@ capture estat gof
 assert _rc == 198
 capture nwlsm bip, sender
 assert _rc == 198
-capture nwlsm bip, nodecov(x)
+capture nwlsm bip, nodeocov(x)
 assert _rc == 198
 * an edge covariate given as a two-mode network of the same shape
 quietly nwlsm bip, edgecov(bip) nsample(300) burnin(500) seed(2)

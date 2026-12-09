@@ -2,7 +2,7 @@
 
 \section{The tie model}\label{sec:tiemodel}
 
-Let $y_{ij}$ be the tie from actor $i$ to actor $j$ (for an undirected network each pair counts once; self-loops are ignored, and ties with a missing value are left out of the likelihood). Every actor $i$ has a position $z_i\in\mathbb{R}^d$, $d=1,\dots,10$. For binary ties (the default family, \texttt{bernoulli}) the log odds of a tie are
+Let $y_{ij}$ be the tie from actor $i$ to actor $j$ (for an undirected network each pair counts once; self-loops are ignored unless one of the options \opt{loops}, \opt{loopcov()}, \opt{loopfactor()} or \opt{loopdyads} is given (Section~\ref{sec:ergmterms}), and ties with a missing value are left out of the likelihood). Every actor $i$ has a position $z_i\in\mathbb{R}^d$, $d=1,\dots,10$. For binary ties (the default family, \texttt{bernoulli}) the log odds of a tie are
 \begin{equation}
 \operatorname{logit} P(y_{ij}=1)=\beta_0+\beta_1x_{ij1}+\dots+\beta_kx_{ijk}+s_i+r_j+o_i+o_j-\lVert z_i-z_j\rVert ,
 \end{equation}

@@ -146,6 +146,47 @@ BEGIN
   TEXT tx_lvn 20 580 560 ., label("The absdiff power belongs to the variables of absdiff on the Model tab.")
 END
 
+DIALOG extra, tabtitle("More ergm terms")
+BEGIN
+  GROUPBOX gb_ck 10 10 580 118, label("Terms without a variable")
+  CHECKBOX cx_asy 20 30 270 ., label("asymmetric (directed)")
+  CHECKBOX cx_fs 300 30 270 ., label("fixsender (directed)")
+  CHECKBOX cx_fr 20 56 270 ., label("fixreceiver (directed)")
+  CHECKBOX cx_fo 300 56 270 ., label("fixsociality (undirected)")
+  CHECKBOX cx_den 20 82 270 ., label("density (replaces the intercept)")
+  CHECKBOX cx_mdg 300 82 270 ., label("meandeg (replaces the intercept)")
+  CHECKBOX cx_b1s 20 106 270 ., label("b1sociality (two-mode)")
+  CHECKBOX cx_b2s 300 106 270 ., label("b2sociality (two-mode)")
+  GROUPBOX gb_lp 10 136 580 70, label("Self-loop dyads (network declared with self-loops)")
+  CHECKBOX cx_lp 20 156 270 ., label("loops (a coefficient for the loops)")
+  CHECKBOX cx_ld 300 156 270 ., label("loopdyads (loops are observations)")
+  GROUPBOX gb_vt 10 214 580 332, label("Terms with variables")
+  TEXT tx_mm 20 234 260 ., label("mm (cells of the mixing matrix):")
+  VARLIST vl_mm 290 234 290 ., nomem
+  TEXT tx_lc 20 260 260 ., label("loopcov (numeric variables, loops only):")
+  VARLIST vl_lc 290 260 290 ., nomem
+  TEXT tx_lf 20 286 260 ., label("loopfactor (levels, loops only):")
+  VARLIST vl_lf 290 286 290 ., nomem
+  TEXT tx_b1c 20 312 260 ., label("b1cov (first mode, two-mode networks):")
+  VARLIST vl_b1c 290 312 290 ., nomem
+  TEXT tx_b2c 20 338 260 ., label("b2cov (second mode):")
+  VARLIST vl_b2c 290 338 290 ., nomem
+  TEXT tx_b1f 20 364 260 ., label("b1factor (first mode):")
+  VARLIST vl_b1f 290 364 290 ., nomem
+  TEXT tx_b2f 20 390 260 ., label("b2factor (second mode):")
+  VARLIST vl_b2f 290 390 290 ., nomem
+  TEXT tx_b1m 20 416 260 ., label("b1nodematch (first mode):")
+  VARLIST vl_b1m 290 416 290 ., nomem
+  TEXT tx_b1d 20 442 260 ., label("b1nodematchdiff (first mode):")
+  VARLIST vl_b1d 290 442 290 ., nomem
+  TEXT tx_b2m 20 468 260 ., label("b2nodematch (second mode):")
+  VARLIST vl_b2m 290 468 290 ., nomem
+  TEXT tx_b2d 20 494 260 ., label("b2nodematchdiff (second mode):")
+  VARLIST vl_b2d 290 494 290 ., nomem
+  TEXT tx_nds 20 520 260 ., label("nodes (actors of the fixed and b-sociality columns):")
+  EDIT ed_nds 290 520 290 ., nomem
+END
+
 DIALOG pri, tabtitle("Priors and fit")
 BEGIN
   GROUPBOX gb_co 10 10 580 124, label("Priors of the coefficients (blank = default)")
@@ -532,6 +573,72 @@ BEGIN
 	}
 	if terms.ed_kp.isneq("") {
 		put " keep(" terms.ed_kp ")"
+	}
+	if extra.cx_asy {
+		put " asymmetric"
+	}
+	if extra.cx_fs {
+		put " fixsender"
+	}
+	if extra.cx_fr {
+		put " fixreceiver"
+	}
+	if extra.cx_fo {
+		put " fixsociality"
+	}
+	if extra.cx_den {
+		put " density"
+	}
+	if extra.cx_mdg {
+		put " meandeg"
+	}
+	if extra.cx_b1s {
+		put " b1sociality"
+	}
+	if extra.cx_b2s {
+		put " b2sociality"
+	}
+	if extra.cx_lp {
+		put " loops"
+	}
+	if extra.cx_ld {
+		put " loopdyads"
+	}
+	if extra.vl_mm.isneq("") {
+		put " mm(" extra.vl_mm ")"
+	}
+	if extra.vl_lc.isneq("") {
+		put " loopcov(" extra.vl_lc ")"
+	}
+	if extra.vl_lf.isneq("") {
+		put " loopfactor(" extra.vl_lf ")"
+	}
+	if extra.vl_b1c.isneq("") {
+		put " b1cov(" extra.vl_b1c ")"
+	}
+	if extra.vl_b2c.isneq("") {
+		put " b2cov(" extra.vl_b2c ")"
+	}
+	if extra.vl_b1f.isneq("") {
+		put " b1factor(" extra.vl_b1f ")"
+	}
+	if extra.vl_b2f.isneq("") {
+		put " b2factor(" extra.vl_b2f ")"
+	}
+	if extra.vl_b1m.isneq("") {
+		put " b1nodematch(" extra.vl_b1m ")"
+	}
+	if extra.vl_b1d.isneq("") {
+		put " b1nodematchdiff(" extra.vl_b1d ")"
+	}
+	if extra.vl_b2m.isneq("") {
+		put " b2nodematch(" extra.vl_b2m ")"
+	}
+	if extra.vl_b2d.isneq("") {
+		put " b2nodematchdiff(" extra.vl_b2d ")"
+	}
+	if extra.ed_nds.isneq("") {
+		put " nodes(" extra.ed_nds ")"
 	}
 	if pri.ed_bv.isneq("") {
 		put " betavar(" pri.ed_bv ")"
