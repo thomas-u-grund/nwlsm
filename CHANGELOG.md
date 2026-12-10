@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1] - 2026-12-10
+
+### Fixed
+
+- The Linux plugin now loads on older Linux distributions (Ubuntu 18.04 and 20.04, Debian 10 and 11, RHEL 7 and 8, and later). The plugin of the previous release needed a newer system library (glibc 2.34) and failed to load on these systems. No change to the code or to any result; macOS and Windows plugins are unchanged.
+- When the plugin is missing or cannot be loaded, the error now shows Stata's own message about the load failure and tells how to compile the plugin on your own computer (`nwinstall, buildplugin(nwlsm)`, which needs a C compiler; a link to the instructions on the website) instead of only asking for a reinstall.
+
 ## [1.3.0] - 2026-12-09
 
 Closes the remaining gaps to latentnet's model terms and to ergm's dyad-independent terms. Uses the new plugin code for self-loop dyads (capability code 98; the protocol number stays 9, and a plugin that does not know self-loops is refused only when a loop option is used): the Linux and Windows plugins must be rebuilt by CI before a release.

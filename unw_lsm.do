@@ -149,13 +149,13 @@ void LsmNat::open()
 {
 	external __nwlsm_loops
 	string scalar p, fname, q
-	real scalar rc, ver, cap
+	real scalar rc, rcl, ver, cap
 
 	isopen = 0
 	fname = LsmPluginFilename()
 	p = LsmPluginPath()
 	if (p == "" | !fileexists(p)) {
-		errprintf("{p 0 0 2}nwlsm: the compiled plugin {bf:%s} was not found. nwlsm fits every model with this plugin and has no Mata fallback; reinstall the package with {bf:net install nwlsm, replace}.{p_end}\n", fname)
+		errprintf("{p 0 0 2}nwlsm: the compiled plugin {bf:%s} was not found. nwlsm fits every model with this plugin and has no Mata fallback; reinstall the package with {bf:net install nwlsm, replace}. To build the plugin on this computer run {bf:nwinstall, buildplugin(nwlsm)} (it needs a C compiler: gcc and make on Linux). Restart Stata afterwards. See https://nwcommands.org/nwlsm/install/#if-the-plugin-does-not-work-on-your-computer{p_end}\n", fname)
 		exit(601)
 	}
 	origframe = st_framecurrent()
@@ -168,13 +168,19 @@ void LsmNat::open()
 	(void) st_addvar("double", "v2")
 	q = char(34)
 	stata("capture program drop lsmnative")
-	stata("capture program lsmnative, plugin using(" + q + p + q + ")")
-	rc = _stata("plugin call lsmnative v1 v2, " + q + "99 0" + q, 1)
+	rcl = _stata("program lsmnative, plugin using(" + q + p + q + ")", 1)
+	if (rcl == 110) rcl = 0	// already defined: the plugin stays loaded in this session
+	rc = rcl
+	if (rcl == 0) rc = _stata("plugin call lsmnative v1 v2, " + q + "99 0" + q, 1)
 	ver = .
 	if (rc == 0) ver = st_data(1, 2)
 	if (rc != 0 | ver != LSM_PROTOCOL_NEEDED()) {
 		close()
-		errprintf("{p 0 0 2}nwlsm: the installed plugin {bf:%s} does not match this version of nwlsm (or it cannot be loaded). Reinstall the package with {bf:net install nwlsm, replace}.{p_end}\n", fname)
+		if (rcl != 0) {
+			(void) _stata("program lsmnative, plugin using(" + q + p + q + ")")
+			errprintf("{p 0 0 2}nwlsm: the compiled plugin {bf:%s} could not be loaded by Stata (r(%g); Stata's message is shown above). It was probably built for a different system or needs a newer system library. To build the plugin on this computer run {bf:nwinstall, buildplugin(nwlsm)} (it needs a C compiler: gcc and make on Linux). Restart Stata afterwards. See https://nwcommands.org/nwlsm/install/#if-the-plugin-does-not-work-on-your-computer{p_end}\n", fname, rcl)
+		}
+		else errprintf("{p 0 0 2}nwlsm: the installed plugin {bf:%s} does not match this version of nwlsm. Reinstall the package with {bf:net install nwlsm, replace}. To build the plugin on this computer run {bf:nwinstall, buildplugin(nwlsm)} (it needs a C compiler: gcc and make on Linux). Restart Stata afterwards. See https://nwcommands.org/nwlsm/install/#if-the-plugin-does-not-work-on-your-computer{p_end}\n", fname)
 		exit(3495)
 	}
 	if (rows(__nwlsm_loops) == 1 & cols(__nwlsm_loops) == 1) {
