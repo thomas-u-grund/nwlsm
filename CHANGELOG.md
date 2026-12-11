@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Wording only: the help file and the manual now say that `dyadcov()` takes a list of matrices (as `edgecov()` and `attrcov()` always did, the latter as pairs of a variable and a matrix), that each matrix of a directed network gives three columns, and that `edgecov()` takes a mixed list of networks and matrices. The dialog label of `dyadcov` says the same. No code changes.
+
 ## [1.3.1] - 2026-12-10
 
 ### Fixed

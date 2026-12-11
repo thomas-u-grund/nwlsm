@@ -50,7 +50,8 @@ clusters); defaults 0.125 n^(2/d) and sqrt(n) (with clusters 0.125 (n/G)^(2/d) a
 {synopt :{opt clmeanvarmul(#)}, {opt clpkmul(#)}}the same as multipliers, as latentnet's {cmd:mean.var.mul} (default 2) and {cmd:pK.mul} (default 1){p_end}
 {synopt :{opt dispv:ar(#)}, {opt dispd:f(#)}}normal family: scale (default 1) and degrees of freedom (default 3) of the prior of the dispersion (the variance of the values){p_end}
 {synopt :{opt dim(#)}}number of latent dimensions, 1 to 10; default {cmd:2}{p_end}
-{synopt :{opt edgecov(list)}}edge covariates: networks of the same actors, or Stata matrices with one row and column per actor; the diagonal is ignored, missing values off the diagonal are an
+{synopt :{opt edgecov(list)}}a list of edge covariates, each a network of the same actors or a Stata matrix with one row and column per actor, in any mix ({cmd:edgecov(h M1)}); the diagonal is
+ignored, missing values off the diagonal are an
 error{p_end}
 {synopt :{opt absdiff(varlist)}}numeric node variables (one observation per actor, in the order of the actors) entered as the absolute difference |x_i - x_j|{p_end}
 {synopt :{opt nodecov(varlist)}}numeric node variables entered as the sum x_i + x_j (the ergm term {cmd:nodecov}){p_end}
@@ -68,8 +69,9 @@ error{p_end}
 {synopt :{opt diff(varlist)}}numeric variables entered as x_i - x_j (ergm's {cmd:diff}); {opt diffdir(t-h|h-t)} and {opt diffsign(identity|abs|posonly|negonly)} as ergm's {cmd:dir} and
 {cmd:sign.action}{p_end}
 {synopt :{opt smalldiff(varlist)}}numeric variables entered as 1 when |x_i - x_j| <= {opt smallcutoff(#)} (ergm's {cmd:smalldiff}){p_end}
-{synopt :{opt attrcov(var matrix ...)}}pairs of a node variable and a Stata matrix with one row and column for each of its levels: the entry of the levels of x_i and x_j (ergm's {cmd:attrcov}){p_end}
-{synopt :{opt dyadcov(matrix)}}a matrix entered by its upper triangle (ergm's {cmd:dyadcov}); for a directed network three columns (mutual, utri, ltri) that read the reverse tie of the network;
+{synopt :{opt attrcov(var matrix ...)}}a list of pairs, each a node variable followed by a Stata matrix with one row and column for each of its levels: the entry of the levels of x_i and x_j (ergm's {cmd:attrcov}){p_end}
+{synopt :{opt dyadcov(matlist)}}a list of matrices, each with one row and column per actor and entered by its upper triangle (ergm's {cmd:dyadcov}); each matrix gives one column, for a directed
+network three columns (mutual, utri, ltri) that read the reverse tie of the network;
 {opt edgecov()} takes any matrix{p_end}
 {synopt :{opt hamming(network)}}a reference network: +1 for a dyad without a tie in it, -1 for a dyad with a tie (ergm's {cmd:hamming}){p_end}
 {synopt :{opt mm(varlist)}}the cells of the mixing matrix, as {opt nodemix()} without its first cell, named {cmd:mm_}{it:var}{cmd:_}{it:l1}{cmd:_}{it:var}{cmd:_}{it:l2}{cmd:_} (ergm's

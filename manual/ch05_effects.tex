@@ -33,8 +33,8 @@ The five options of the last section are the simplest covariate terms of the R p
 \opt{absdiff(varlist)} with \opt{abspow(\#)} & $|x_i-x_j|^{\#}$; the default power is 1 (\texttt{absdiff} with \texttt{pow}). \\
 \opt{diff(varlist)} with \opt{diffdir()}, \opt{diffsign()} & $x_i-x_j$ (\texttt{diff}). \opt{diffdir(t-h)} (the default) or \opt{diffdir(h-t)} takes the difference tail minus head or head minus tail; \opt{diffsign(identity | abs | posonly | negonly)} keeps the sign, takes the absolute value or keeps only the positive or only the negative differences (\texttt{dir}, \texttt{sign.action}). \\
 \opt{smalldiff(varlist)} with \opt{smallcutoff(\#)} & 1 when $|x_i-x_j|\le c$ (\texttt{smalldiff}). \\
-\opt{attrcov(var matrix)} & A node variable and a Stata matrix with one row and one column for each of its levels; the value of the dyad is the entry for the levels of $x_i$ and $x_j$ (\texttt{attrcov}). Several pairs can follow each other. \\
-\opt{dyadcov(matrix)} & Undirected networks: a matrix, entered by its upper triangle (\texttt{dyadcov}). \opt{edgecov()} takes any matrix. \\
+\opt{attrcov(var matrix \dots)} & A list of pairs, each a node variable followed by a Stata matrix with one row and one column for each of its levels; the value of the dyad is the entry for the levels of $x_i$ and $x_j$ (\texttt{attrcov}). \\
+\opt{dyadcov(matlist)} & A list of matrices with one row and column per actor, each entered by its upper triangle (\texttt{dyadcov}); in a directed network each matrix gives three columns (mutual, utri, ltri). \opt{edgecov()} takes any matrix. \\
 \opt{hamming(network)} & A reference network: $+1$ for a dyad without a tie in it and $-1$ for a dyad with a tie (\texttt{hamming}); the coefficient is the effect of one more disagreement with the reference. \\
 \opt{nodematch(varlist)} with \opt{levels()}, \opt{keep()} & 1 when $x_i=x_j$ and the common value is one of the listed levels (\texttt{nodematch} with \texttt{levels}). \\
 \bottomrule

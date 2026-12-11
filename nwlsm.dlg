@@ -134,7 +134,7 @@ BEGIN
   GROUPBOX gb_mat 10 384 580 118, label("Matrices and reference network")
   TEXT tx_ac 20 404 260 ., label("attrcov (variable matrix ...):")
   EDIT ed_ac 290 404 290 ., nomem
-  TEXT tx_dc 20 430 260 ., label("dyadcov (matrix; undirected networks):")
+  TEXT tx_dc 20 430 260 ., label("dyadcov (list of matrices):")
   EDIT ed_dc 290 430 290 ., nomem
   TEXT tx_hm 20 456 260 ., label("hamming (reference network):")
   EDIT ed_hm 290 456 290 ., nomem
