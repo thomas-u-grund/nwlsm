@@ -1,4 +1,4 @@
-*! version 1.3.1  10dec2026 nwlsm
+*! version 1.3.2  12dec2026 nwlsm
 * Copyright (C) 2026 Thomas U. Grund
 * This file is part of nwlsm, a Stata package for latent space models for networks. It follows the latent space model of
 * Hoff, Raftery and Handcock (2002) as implemented in the R package latentnet (Krivitsky and Handcock) and is written independently.
@@ -1005,7 +1005,7 @@ program nwlsm, eclass
 	matrix colnames `VT' = mean sd mcse lower95 upper95
 	ereturn post `B' `V', obs(`__ny')
 	ereturn local cmd "nwlsm"
-	ereturn local version "1.3.1"
+	ereturn local version "1.3.2"
 	ereturn local estat_cmd "nwlsm_estat"
 	ereturn local title "`=cond(`__io', "Latent space model for social influence", "Latent space model")' (`__ltname'; `__famname' family), posterior by MCMC"
 	ereturn local latent = cond(`__lt' == 1, "bilinear", cond(`__lt' == 2, "euclidean2", "euclidean"))

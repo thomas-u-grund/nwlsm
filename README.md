@@ -1,6 +1,6 @@
 # nwlsm
 
-<!--version-->**Version 1.3.1** (released 10 December 2026)<!--/version-->
+<!--version-->**Version 1.3.2** (released 12 December 2026)<!--/version-->
 
 Latent space models for networks in Stata, fitted by MCMC in a native C plugin. Part of the [nwcommands](https://nwcommands.org) family of Stata packages for network analysis.
 

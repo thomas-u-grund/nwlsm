@@ -1,4 +1,4 @@
-*! version 1.3.1  10dec2026 nwame
+*! version 1.3.2  12dec2026 nwame
 * Copyright (C) 2026 Thomas U. Grund. Part of nwlsm; GNU GPL-3 (see LICENSE).
 * nwame: additive and multiplicative effects model of the R package amen (ame()): sender and receiver effects, multiplicative effects u_i'v_j,
 * correlation within dyads; families nrm, tob, bin, ord, cbin, frn, rrl, poi (Poisson, no counterpart in amen); symmetric networks and replicated networks (ame_rep). The sampler is in the plugin of nwlsm (native/ame.h).

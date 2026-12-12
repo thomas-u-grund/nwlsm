@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.3.1  10dec2026 author: Thomas Grund}{...}
+{* *! version 1.3.2  12dec2026 author: Thomas Grund}{...}
 
 
 {title:Title}
@@ -132,4 +132,4 @@ Run enough scans: a binary network of 30 actors takes about a second per thousan
 {pstd}Thomas U. Grund, RWTH Aachen University. Part of the {help nwlsm} package.{p_end}
 
 {hline}
-{pstd}{it:nwlsm version 1.3.1, 10 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwlsm version 1.3.2, 12 December 2026}{p_end}{* nwversion}

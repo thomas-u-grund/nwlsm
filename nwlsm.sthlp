@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.3.1  10dec2026 author: Thomas Grund}{...}
+{* *! version 1.3.2  12dec2026 author: Thomas Grund}{...}
 
 
 {title:Title}
@@ -667,4 +667,4 @@ Then read {browse "https://nwcommands.org/nwlsm/tutorial-1-first-lsm/":nwlsm Tut
 {help nwcommands}, {help nwset}
 
 {hline}
-{pstd}{it:nwlsm version 1.3.1, 10 December 2026}{p_end}{* nwversion}
+{pstd}{it:nwlsm version 1.3.2, 12 December 2026}{p_end}{* nwversion}
